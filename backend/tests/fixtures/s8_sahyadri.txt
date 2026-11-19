@@ -1,0 +1,17 @@
+SAHYADRI ELECTRICALS
+Industrial Estate, Gokul Road, Hubballi, Karnataka 580030
+GSTIN: 29AABFS7764P1Z9
+TAX INVOICE
+Invoice No: SE/1042
+Invoice Date: 2 Nov 2026
+Bill To:
+Malnad Agro Foods Pvt Ltd
+Shivamogga, Karnataka 577201
+GSTIN: 29AADCM4410Q1Z4
+Description HSN Qty Rate Amount
+LED Panel Light 18W 9405 40 650.00 26,000.00
+Copper Wire 2.5 sq mm (90 m) 8544 6 3,100.00 18,600.00
+Sub Total Rs. 44,600.00
+CGST @ 9% Rs. 4,014.00
+SGST @ 9% Rs. 4,014.00
+Grand Total Rs. 52,628.00

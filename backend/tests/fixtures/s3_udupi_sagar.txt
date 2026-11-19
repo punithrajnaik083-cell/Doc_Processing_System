@@ -1,0 +1,16 @@
+UDUPI SAGAR VEG RESTAURANT
+Car Street, Mangaluru 575001
+GSTIN: 29ABCFU2290D1Z6
+CASH RECEIPT
+Bill No: 7731 Table: 6
+Date: 01/11/2026 Time: 13:42
+Item Qty Amount
+Masala Dosa 2 180.00
+Filter Coffee 3 120.00
+Kesari Bath 1 70.00
+Sub Total 370.00
+CGST @ 2.5% 9.25
+SGST @ 2.5% 9.25
+TOTAL Rs. 388.50
+Paid by UPI
+Thank you! Visit again
