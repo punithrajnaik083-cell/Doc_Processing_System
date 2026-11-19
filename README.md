@@ -38,6 +38,9 @@ pytest
 
 # Start FastAPI development server
 uvicorn app.main:app --reload --port 8000
+
+# Start background processing worker (in a second terminal)
+python -m app.worker
 ```
 
 #### macOS / Linux (Bash)
@@ -62,6 +65,9 @@ pytest
 
 # Start FastAPI development server
 uvicorn app.main:app --reload --port 8000
+
+# Start background processing worker (in a second terminal)
+python -m app.worker
 ```
 
 ---
