@@ -63,6 +63,13 @@ class DocumentSummary(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class DocumentListResponse(BaseModel):
+    items: list[DocumentSummary]
+    total: int
+
+    model_config = ConfigDict(from_attributes=True)
+
+
 class DocumentDetail(BaseModel):
     id: UUID
     user_id: UUID
