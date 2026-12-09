@@ -1,0 +1,18 @@
+NEXUS CLOUD SERVICES PVT LTD
+4th Floor, Baner Road, Pune, Maharashtra 411045
+GSTIN: 27AAFCN5514R1ZW www.nexuscloud.in
+TAX INVOICE
+Billing Period: October 2026
+Date: 30/10/2026 Place of Supply: Karnataka
+Bill To:
+Coastal Tech Solutions Pvt Ltd
+Kadri, Mangaluru, Karnataka 575002
+GSTIN: 29AAECC9087L1ZW
+Description SAC Qty Rate Amount
+Cloud Hosting, Business Plan 998315 1 14,000.00 14,000.00
+Managed Daily Backups 998315 1 3,500.00 3,500.00
+Sub Total Rs. 17,500.00
+CGST @ 9% Rs. 1,575.00
+SGST @ 9% Rs. 1,575.00
+Total Rs. 20,650.00
+This is a computer-generated invoice.

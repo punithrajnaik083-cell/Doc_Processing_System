@@ -10,6 +10,8 @@ class Settings(BaseSettings):
     SUPABASE_SERVICE_ROLE_KEY: Optional[str] = None
     STORAGE_BUCKET: str = "documents"
     ANTHROPIC_API_KEY: Optional[str] = None
+    FIREBASE_SERVICE_ACCOUNT_PATH: Optional[str] = None
+
     CLAUDE_MODEL: str = "claude-sonnet-5-5"
     AI_ENABLED: bool = True
     MAX_UPLOAD_MB: int = 20
@@ -17,7 +19,13 @@ class Settings(BaseSettings):
     WORKER_CONCURRENCY: int = 2
     FRONTEND_ORIGIN: str = "http://localhost:3000"
     TESSERACT_CMD: Optional[str] = None
+    EVALUATOR_USER_ID: str = "00000000-0000-0000-0000-000000000099"
     DEV_USER_ID: str = "00000000-0000-0000-0000-000000000001"
+    JWT_SECRET_KEY: str
+    JWT_ALGORITHM: str = "HS256"
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 60
+    EVALUATOR_EMAIL: Optional[str] = None
+    EVALUATOR_PASSWORD: Optional[str] = None
 
     model_config = SettingsConfigDict(
         env_file=(str(BACKEND_DIR / ".env"), ".env"),

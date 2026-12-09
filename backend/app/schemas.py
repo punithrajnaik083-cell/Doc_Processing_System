@@ -39,6 +39,8 @@ class ExtractedFieldsSchema(BaseModel):
     round_off: Optional[str] = None
     total: Optional[str] = None
     currency: str = "INR"
+    tracking_number: Optional[str] = None
+    transporter: Optional[str] = None
     financial_year: Optional[str] = None
     sources: dict[str, str] = Field(default_factory=dict)
     ai_note: Optional[str] = None
@@ -59,6 +61,13 @@ class DocumentSummary(BaseModel):
     warning_count: int = 0
     created_at: datetime
     failure_reason: Optional[str] = None
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class DocumentListResponse(BaseModel):
+    items: list[DocumentSummary]
+    total: int
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -96,3 +105,46 @@ class DocumentDetail(BaseModel):
 
     model_config = ConfigDict(from_attributes=True)
 
+class DocumentFieldEditRequest(BaseModel):
+    doc_no: Optional[str] = None
+    doc_date: Optional[str] = None
+    vendor_name: Optional[str] = None
+    vendor_gstin: Optional[str] = None
+    buyer_name: Optional[str] = None
+    buyer_gstin: Optional[str] = None
+    place_of_supply: Optional[str] = None
+    subtotal: Optional[str] = None
+    cgst: Optional[str] = None
+    sgst: Optional[str] = None
+    igst: Optional[str] = None
+    round_off: Optional[str] = None
+    total: Optional[str] = None
+    currency: Optional[str] = None
+
+class UserCreate(BaseModel):
+    email: str = Field(min_length=3, max_length=255)
+    password: str = Field(min_length=8, max_length=128)
+    full_name: Optional[str] = Field(default=None, max_length=255)
+
+
+class UserLogin(BaseModel):
+    email: str = Field(min_length=3, max_length=255)
+    password: str = Field(min_length=1, max_length=128)
+
+
+class UserPublic(BaseModel):
+    id: UUID
+    email: str
+    full_name: Optional[str] = None
+    is_active: bool
+
+    model_config = ConfigDict(from_attributes=True)
+
+
+class TokenResponse(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    user: UserPublic
+
+class FirebaseLogin(BaseModel):
+    id_token: str = Field(min_length=1)

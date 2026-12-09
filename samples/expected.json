@@ -1,0 +1,109 @@
+{
+    "shree-ganesh.png": {
+        "status": "valid",
+        "doc_type": "Tax Invoice",
+        "errors": [],
+        "warnings": [],
+        "fields": {
+            "vendor_name": "Shree Ganesh Traders",
+            "vendor_gstin": "29ABCDE1234F1ZW",
+            "doc_no": "SGT-2026-101",
+            "doc_date": "2026-11-18",
+            "total": 7080
+        }
+    },
+    "konkan.png": {
+        "status": "valid",
+        "doc_type": "Tax Invoice",
+        "errors": [],
+        "warnings": [],
+        "fields": {
+            "vendor_name": "Konkan Enterprises",
+            "vendor_gstin": "30AAKFK3365H1ZH",
+            "doc_no": "KON-2026-014",
+            "doc_date": "2026-11-19",
+            "total": 53100
+        }
+    },
+    "udupi-sagar.png": {
+        "status": "valid",
+        "doc_type": "Tax Invoice",
+        "errors": [],
+        "warnings": [],
+        "fields": {
+            "vendor_name": "Udupi Sagar Supplies",
+            "vendor_gstin": "29AABCU9603R1ZJ",
+            "doc_no": "USS-2026-021",
+            "doc_date": "2026-11-17",
+            "total": 4720
+        }
+    },
+    "nexus.png": {
+        "status": "valid",
+        "doc_type": "Tax Invoice",
+        "errors": [],
+        "warnings": [],
+        "fields": {
+            "vendor_name": "Nexus Technologies",
+            "vendor_gstin": "29AAACN1234C1ZZ",
+            "doc_no": "NEX-2026-033",
+            "doc_date": "2026-11-20",
+            "total": 35400
+        }
+    },
+    "offsite-notes.png": {
+        "status": "failed",
+        "doc_type": "Unknown",
+        "errors": [],
+        "warnings": [],
+        "fields": {
+            "vendor_name": "Offsite Meeting Notes"
+        }
+    },
+    "mangala-scanned.jpg": {
+        "status": "valid",
+        "doc_type": "Tax Invoice",
+        "errors": [],
+        "warnings": [],
+        "fields": {
+            "vendor_name": "Mangala Stores",
+            "vendor_gstin": "29ABCDE5678F1Z8",
+            "doc_no": "MAN-2026-044",
+            "doc_date": "2026-11-21",
+            "total": 4720
+        }
+    },
+    "sahyadri-digital.pdf": {
+        "status": "valid",
+        "doc_type": "Tax Invoice",
+        "errors": [],
+        "warnings": [],
+        "fields": {
+            "vendor_name": "Sahyadri Digital",
+            "vendor_gstin": "29AAACS1234A1ZY",
+            "doc_no": "SD-2026-055",
+            "doc_date": "2026-11-22",
+            "total": 11800
+        }
+    },
+    "vendor-agreement.docx": {
+        "status": "failed",
+        "doc_type": "Unknown",
+        "errors": [],
+        "warnings": [],
+        "fields": {}
+    },
+    "blue-peak.png": {
+        "status": "valid",
+        "doc_type": "Tax Invoice",
+        "errors": [],
+        "warnings": [],
+        "fields": {
+            "vendor_name": "Blue Peak Office Supplies",
+            "vendor_gstin": "29AABCU9603R1ZJ",
+            "doc_no": "BPOS-2026-027",
+            "doc_date": "2026-11-19",
+            "total": 23600
+        }
+    }
+}

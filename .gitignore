@@ -22,6 +22,7 @@ node_modules/
 out/
 build/
 dist/
+*.tsbuildinfo
 
 # Real samples (confidential)
 real-samples/
@@ -36,3 +37,6 @@ yarn-error.log*
 .DS_Store
 Thumbs.db
 
+
+# Backup files
+frontend/app/page-backup.tsx

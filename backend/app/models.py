@@ -12,11 +12,13 @@ from sqlalchemy import (
     Enum,
     CHAR,
     text,
-    func
+    func,
+    Boolean
 )
 from sqlalchemy.dialects.postgresql import UUID, JSONB
 from sqlalchemy.orm import relationship
 from app.db import Base
+from sqlalchemy.dialects.postgresql import UUID
 
 class DocumentStatus(str, enum.Enum):
     QUEUED = "queued"
@@ -113,6 +115,8 @@ class ExtractedField(Base):
     round_off = Column(Numeric(14, 2), nullable=True)
     total = Column(Numeric(14, 2), nullable=True)
     currency = Column(CHAR(3), nullable=False, server_default="INR")
+    tracking_number = Column(Text, nullable=True)
+    transporter = Column(Text, nullable=True)
     financial_year = Column(Text, nullable=True)
     sources = Column(JSONB, nullable=False, server_default=text("'{}'::jsonb"))
     ai_raw = Column(JSONB, nullable=True)
@@ -177,3 +181,28 @@ class WorkerHeartbeat(Base):
     id = Column(Integer, primary_key=True, default=1, server_default="1")
     beat_at = Column(DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now())
 
+
+class User(Base):
+    __tablename__ = "users"
+
+    id = Column(
+        UUID(as_uuid=True),
+        primary_key=True,
+        server_default=func.gen_random_uuid()
+    )
+    email = Column(String(255), unique=True, nullable=False, index=True)
+
+    # Password is optional for Google-authenticated users.
+    password_hash = Column(Text, nullable=True)
+
+    # Firebase UID links this account to Google Authentication.
+    firebase_uid = Column(String(128), unique=True, nullable=True, index=True)
+
+    full_name = Column(String(255), nullable=True)
+    is_active = Column(Boolean, nullable=False, server_default="true")
+
+    created_at = Column(
+        DateTime(timezone=True),
+        nullable=False,
+        server_default=func.now()
+    )

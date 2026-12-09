@@ -13,6 +13,22 @@ An AI system that reads business documents (PDF, JPG, PNG), extracts their data,
 - Git
 
 ---
+### Environment Configuration
+
+Create `backend/.env` from `backend/.env.example` and configure:
+
+| Variable | Purpose |
+|---|---|
+| DATABASE_URL | Supabase PostgreSQL connection |
+| SUPABASE_URL | Supabase project URL |
+| SUPABASE_SERVICE_ROLE_KEY | Backend storage access |
+| ANTHROPIC_API_KEY | Claude AI integration (optional) |
+| TESSERACT_CMD | Tesseract executable path (if not in PATH) |
+
+Other settings have defaults in the environment template.
+
+Create `frontend/.env.local` from `frontend/.env.example`.
+Set `NEXT_PUBLIC_API_URL` to the backend API address.
 
 ### Backend Setup
 
@@ -38,6 +54,9 @@ pytest
 
 # Start FastAPI development server
 uvicorn app.main:app --reload --port 8000
+
+# Start background processing worker (in a second terminal)
+python -m app.worker
 ```
 
 #### macOS / Linux (Bash)
@@ -62,6 +81,9 @@ pytest
 
 # Start FastAPI development server
 uvicorn app.main:app --reload --port 8000
+
+# Start background processing worker (in a second terminal)
+python -m app.worker
 ```
 
 ---
@@ -97,3 +119,48 @@ Visit [http://localhost:3000](http://localhost:3000) to view the application.
 cd backend
 pytest
 ```
+---
+
+## Security Audit & Release Checklist
+
+Run these checks before releasing or deploying the application.
+
+### Backend Dependency Audit
+
+Activate the backend virtual environment and run:
+
+```bash
+pip install pip-audit
+pip-audit
+```
+
+- [ ] Review reported vulnerabilities.
+- [ ] Update vulnerable dependencies where possible.
+- [ ] Re-run backend tests after updates.
+
+### Frontend Dependency Audit
+
+From the `frontend` directory, run:
+
+```bash
+npm audit
+```
+
+To attempt safe fixes:
+
+```bash
+npm audit fix
+```
+
+- [ ] Review reported vulnerabilities.
+- [ ] Avoid force-upgrading major versions without testing.
+- [ ] Run `npm run build` after updates.
+
+### Final Release Checks
+
+- [ ] Backend tests pass.
+- [ ] Frontend build succeeds.
+- [ ] Backend dependency audit reviewed.
+- [ ] Frontend dependency audit reviewed.
+- [ ] Environment variables and API keys are not committed.
+- [ ] Logs do not expose document contents or secrets.
