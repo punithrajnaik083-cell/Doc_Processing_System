@@ -1,6 +1,7 @@
 """Document reader module for digital PDFs and OCR of scanned PDFs/images."""
 import io
 import re
+import time
 from dataclasses import dataclass
 from typing import Literal, Optional
 
@@ -11,6 +12,19 @@ import pytesseract
 from app.config import settings
 
 ReadMethod = Literal["pdf_text", "ocr", "ocr_scanned_pdf"]
+
+PROCESSING_TIMEOUT_MESSAGE = (
+    "Processing took too long. Try a smaller or clearer file."
+)
+
+
+class ProcessingTimeoutError(Exception):
+    """Raised when the overall document processing deadline expires."""
+
+
+def _check_deadline(deadline: Optional[float]) -> None:
+    if deadline is not None and time.monotonic() >= deadline:
+        raise ProcessingTimeoutError(PROCESSING_TIMEOUT_MESSAGE)
 
 
 class ReadError(Exception):
@@ -56,13 +70,25 @@ def _preprocess_image_for_ocr(img: Image.Image) -> Image.Image:
     return ImageOps.autocontrast(gray)
 
 
-def _ocr_image(img: Image.Image) -> tuple[str, float]:
+def _ocr_image(
+    img: Image.Image,
+    deadline: Optional[float] = None,
+) -> tuple[str, float]:
     """
     Run Tesseract OCR on an image and rebuild structured line-by-line text.
     Returns (rebuilt_text, mean_confidence).
     """
+    _check_deadline(deadline)
     _setup_tesseract()
     preprocessed = _preprocess_image_for_ocr(img)
+    _check_deadline(deadline)
+
+    timeout_seconds = 60
+    if deadline is not None:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise ProcessingTimeoutError(PROCESSING_TIMEOUT_MESSAGE)
+        timeout_seconds = max(1, min(60, int(remaining)))
 
     try:
         data = pytesseract.image_to_data(
@@ -70,7 +96,7 @@ def _ocr_image(img: Image.Image) -> tuple[str, float]:
             lang="eng",
             config="--oem 1 --psm 6",
             output_type=pytesseract.Output.DICT,
-            timeout=60,
+            timeout=timeout_seconds,
         )
     except pytesseract.TesseractNotFoundError as e:
         raise ReadError(
@@ -78,7 +104,10 @@ def _ocr_image(img: Image.Image) -> tuple[str, float]:
             "Set TESSERACT_CMD in backend/.env."
         ) from e
     except Exception as e:
+        _check_deadline(deadline)
         raise ReadError(f"OCR execution failed: {str(e)}") from e
+
+    _check_deadline(deadline)
 
     # Rebuild line by line using block_num, par_num, line_num
     lines_dict: dict[tuple[int, int, int], list[str]] = {}
@@ -106,8 +135,12 @@ def _ocr_image(img: Image.Image) -> tuple[str, float]:
     mean_conf = (sum(confidences) / len(confidences)) if confidences else 0.0
     return text, round(mean_conf, 2)
 
-
-def read_document(data: bytes, ext: str, max_pages: int) -> ReadResult:
+def read_document(
+    data: bytes,
+    ext: str,
+    max_pages: int,
+    deadline: Optional[float] = None,
+) -> ReadResult:
     """
     Reads a document (PDF or image).
     - Digital PDF: extracts embedded text layer.
@@ -131,11 +164,18 @@ def read_document(data: bytes, ext: str, max_pages: int) -> ReadResult:
         if page_count == 0:
             raise ReadError("This PDF is damaged or not a real PDF.")
 
+        if page_count > max_pages:
+            raise ReadError(
+                f"This PDF has {page_count} pages. The limit is {max_pages} pages."
+            )
+
+        pages_to_process = page_count
         pages_to_process = min(page_count, max_pages)
         page_images: list[Image.Image] = []
 
         # Always render up to the first 3 pages at 150 DPI for preview / AI
         for i in range(min(page_count, 3)):
+            _check_deadline(deadline)
             try:
                 page = pdf[i]
                 pil_img = page.render(scale=150.0 / 72.0).to_pil()
@@ -148,6 +188,7 @@ def read_document(data: bytes, ext: str, max_pages: int) -> ReadResult:
         # 1. Try embedded text extraction
         extracted_pages_text: list[str] = []
         for i in range(pages_to_process):
+            _check_deadline(deadline)
             page = pdf[i]
             textpage = page.get_textpage()
             page_text = textpage.get_text_range() or ""
@@ -171,10 +212,11 @@ def read_document(data: bytes, ext: str, max_pages: int) -> ReadResult:
         page_confs: list[float] = []
 
         for i in range(pages_to_process):
+            _check_deadline(deadline)
             page = pdf[i]
             # 300 DPI
             high_res_img = page.render(scale=300.0 / 72.0).to_pil()
-            page_txt, page_conf = _ocr_image(high_res_img)
+            page_txt, page_conf = _ocr_image(high_res_img, deadline)
             if page_txt:
                 ocr_texts.append(page_txt)
             page_confs.append(page_conf)
@@ -197,6 +239,7 @@ def read_document(data: bytes, ext: str, max_pages: int) -> ReadResult:
         )
 
     elif clean_ext in ("jpg", "jpeg", "png"):
+        _check_deadline(deadline)
         try:
             raw_img = Image.open(io.BytesIO(data))
             img = ImageOps.exif_transpose(raw_img)
@@ -206,7 +249,7 @@ def read_document(data: bytes, ext: str, max_pages: int) -> ReadResult:
             raise ReadError("This image file is damaged or unreadable.")
 
         page_images = [img]
-        ocr_text, ocr_conf = _ocr_image(img)
+        ocr_text, ocr_conf = _ocr_image(img, deadline)
 
         final_non_ws = len(re.sub(r"\s", "", ocr_text))
         if final_non_ws < 25:

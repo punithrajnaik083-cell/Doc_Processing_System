@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.db import SessionLocal
 from app.pipeline.runner import process_document
+from app.storage_cleanup import cleanup_orphaned_storage
 
 logging.basicConfig(
     level=logging.INFO,
@@ -172,6 +173,7 @@ def main():
     logger.info(f"Starting Document Processing Worker (concurrency: {settings.WORKER_CONCURRENCY})...")
     last_heartbeat = 0.0
     last_recovery = 0.0
+    last_cleanup = 0.0
 
     executor = ThreadPoolExecutor(max_workers=settings.WORKER_CONCURRENCY)
 
@@ -183,6 +185,13 @@ def main():
             if now - last_heartbeat >= 30:
                 update_heartbeat()
                 last_heartbeat = now
+            # Storage cleanup every 24 hours
+            if now - last_cleanup >= 86400:
+                try:
+                    cleanup_orphaned_storage(dry_run=False, grace_days=7)
+                except Exception:
+                    logger.exception("Daily storage cleanup failed.")
+                last_cleanup = now
 
             # Stale document recovery every 60 seconds
             if now - last_recovery >= 60:

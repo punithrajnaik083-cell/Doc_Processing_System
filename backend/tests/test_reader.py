@@ -122,3 +122,17 @@ def test_scanned_pdf_falls_back_to_ocr():
         assert result.method == "ocr_scanned_pdf"
         assert "MANGALA MEDICALS" in result.text
         assert result.confidence is not None and result.confidence > 90.0
+
+def test_pdf_exceeding_page_limit_rejected():
+    """Verify PDFs exceeding the page limit are rejected."""
+    buf = io.BytesIO()
+    c = canvas.Canvas(buf, pagesize=letter)
+
+    for _ in range(11):
+        c.showPage()
+
+    c.save()
+    pdf_bytes = buf.getvalue()
+
+    with pytest.raises(ReadError, match="This PDF has 11 pages. The limit is 10 pages."):
+        read_document(pdf_bytes, "pdf", max_pages=10)

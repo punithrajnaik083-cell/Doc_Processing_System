@@ -1,6 +1,6 @@
 """Supabase Storage helper functions."""
 from typing import Optional
-from supabase import Client, create_client
+from supabase import Client, create_client, ClientOptions
 from app.config import settings
 
 _client: Optional[Client] = None
@@ -9,8 +9,17 @@ def get_supabase_client() -> Client:
     global _client
     if _client is None:
         if not settings.SUPABASE_URL or not settings.SUPABASE_SERVICE_ROLE_KEY:
-            raise RuntimeError("SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY must be configured in backend/.env")
-        _client = create_client(settings.SUPABASE_URL, settings.SUPABASE_SERVICE_ROLE_KEY)
+            raise RuntimeError(
+                "SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY must be configured in backend/.env"
+            )
+
+        _client = create_client(
+            settings.SUPABASE_URL,
+            settings.SUPABASE_SERVICE_ROLE_KEY,
+            options=ClientOptions(
+                storage_client_timeout=60,
+            ),
+        )
     return _client
 
 def ensure_bucket(bucket_name: Optional[str] = None) -> None:

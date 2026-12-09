@@ -100,11 +100,11 @@ export default function UploadPage() {
           prev.map((it) =>
             it.id === item.id
               ? {
-                  ...it,
-                  status: "failed",
-                  progress: 100,
-                  errorMessage: doc.failure_reason || "Intake rejected",
-                }
+                ...it,
+                status: "failed",
+                progress: 100,
+                errorMessage: doc.failure_reason || "Intake rejected",
+              }
               : it
           )
         );
@@ -120,15 +120,25 @@ export default function UploadPage() {
         prev.map((it) =>
           it.id === item.id
             ? {
-                ...it,
-                status: "failed",
-                progress: 100,
-                errorMessage: err.message || "Upload failed",
-              }
+              ...it,
+              status: "failed",
+              progress: 100,
+              errorMessage: err.message || "Upload failed",
+            }
             : it
         )
       );
     }
+  };
+
+  const retryUpload = async (item: FileUploadItem) => {
+    setIsUploading(true);
+    setIsCompleted(false);
+
+    await uploadSingle(item, batchName);
+
+    setIsUploading(false);
+    setIsCompleted(true);
   };
 
   const startUpload = async () => {
@@ -154,6 +164,13 @@ export default function UploadPage() {
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">
+      <div className="sr-only" role="status" aria-live="polite">
+        {isUploading
+          ? "Uploading documents. Please wait."
+          : isCompleted
+            ? "Upload process completed."
+            : ""}
+      </div>
       <div>
         <h1 className="text-3xl font-bold tracking-tight">Upload Documents</h1>
         <p className="text-sm text-muted-foreground mt-1">
@@ -170,8 +187,14 @@ export default function UploadPage() {
         </CardHeader>
         <CardContent>
           <div className="max-w-md">
-            <label className="text-sm font-medium mb-1.5 block">Batch Name (optional)</label>
+            <label
+              htmlFor="batch-name"
+              className="text-sm font-medium mb-1.5 block"
+            >
+              Batch Name (optional)
+            </label>
             <Input
+              id="batch-name"
               placeholder="e.g. November Vendor Bills"
               value={batchName}
               onChange={(e) => setBatchName(e.target.value)}
@@ -183,18 +206,28 @@ export default function UploadPage() {
 
       {/* Drag & Drop Zone */}
       <div
+
+        role="button"
+        tabIndex={0}
+        aria-label="Choose documents to upload"
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            fileInputRef.current?.click();
+          }
+        }}
         onDragOver={onDragOver}
         onDragLeave={onDragLeave}
         onDrop={onDrop}
         onClick={() => fileInputRef.current?.click()}
-        className={`border-2 border-dashed rounded-xl p-10 text-center cursor-pointer transition-colors duration-200 flex flex-col items-center justify-center gap-3 ${
-          isDragging
-            ? "border-primary bg-primary/5"
-            : "border-slate-300 dark:border-slate-700 hover:border-slate-400 bg-slate-50/50 dark:bg-slate-900/30"
-        }`}
+        className={`border-2 border-dashed rounded-xl p-10 text-center cursor-pointer transition-colors duration-200 flex flex-col items-center justify-center gap-3 ${isDragging
+          ? "border-primary bg-primary/5"
+          : "border-slate-300 dark:border-slate-700 hover:border-slate-400 bg-slate-50/50 dark:bg-slate-900/30"
+          }`}
       >
         <input
           type="file"
+          aria-label="Select PDF, JPG, or PNG documents"
           ref={fileInputRef}
           className="hidden"
           multiple
@@ -287,6 +320,16 @@ export default function UploadPage() {
                     <Badge variant="destructive" className="flex items-center gap-1">
                       <AlertCircle className="h-3 w-3" /> Failed: {item.errorMessage}
                     </Badge>
+                  )}
+                  {item.status === "failed" && !isUploading && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      aria-label={`Retry upload for ${item.name}`}
+                      onClick={() => retryUpload(item)}
+                    >
+                      Retry
+                    </Button>
                   )}
 
                   {item.status === "idle" && !isUploading && (

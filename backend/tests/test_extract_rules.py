@@ -105,3 +105,35 @@ def test_extract_s9_mangala():
     assert f["cgst"] == Decimal("36.00")
     assert f["sgst"] == Decimal("36.00")
     assert f["total"] == Decimal("672.00")
+
+def test_extract_generic_gst():
+    text = """
+    TAX INVOICE
+    Vendor: Sahyadri Digital
+    Invoice No: SD-2026-055
+    Date: 22-11-2026
+    Subtotal: Rs. 10000.00
+    GST (18%): Rs. 1800.00
+    Total: Rs. 11800.00
+    """
+    res = extract_rules(text, from_ocr=False)
+    f = res.fields
+
+    assert f["subtotal"] == Decimal("10000.00")
+    assert f["total"] == Decimal("11800.00")
+
+def test_extract_generic_gst():
+    text = """
+    TAX INVOICE
+    Vendor: Sahyadri Digital
+    Invoice No: SD-2026-055
+    Date: 22-11-2026
+    Subtotal: Rs. 10000.00
+    GST (18%): Rs. 1800.00
+    Total: Rs. 11800.00
+    """
+    res = extract_rules(text, from_ocr=False)
+    f = res.fields
+
+    assert f["subtotal"] == Decimal("10000.00")
+    assert f["total"] == Decimal("11800.00")
