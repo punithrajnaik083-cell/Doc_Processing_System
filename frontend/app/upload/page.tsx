@@ -1,11 +1,32 @@
+
 "use client";
 
 import React, { useState, useRef } from "react";
 import Link from "next/link";
-import { Upload, FileText, CheckCircle2, AlertCircle, ArrowRight } from "lucide-react";
+import {
+  Upload,
+  FileText,
+  CheckCircle2,
+  AlertCircle,
+  ArrowRight,
+  FileImage,
+  File,
+  X,
+  RefreshCw,
+  Sparkles,
+  FolderOpen,
+  ShieldCheck,
+} from "lucide-react";
+
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+  CardDescription,
+} from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { apiFetch } from "@/lib/api";
 
@@ -79,11 +100,14 @@ export default function UploadPage() {
 
   const uploadSingle = async (item: FileUploadItem, currentBatch: string) => {
     setItems((prev) =>
-      prev.map((it) => (it.id === item.id ? { ...it, status: "uploading", progress: 40 } : it))
+      prev.map((it) =>
+        it.id === item.id ? { ...it, status: "uploading", progress: 40 } : it
+      )
     );
 
     const formData = new FormData();
     formData.append("files", item.file);
+
     if (currentBatch.trim()) {
       formData.append("batch_name", currentBatch.trim());
     }
@@ -95,6 +119,7 @@ export default function UploadPage() {
       });
 
       const doc = res[0];
+
       if (doc && doc.status === "failed") {
         setItems((prev) =>
           prev.map((it) =>
@@ -111,7 +136,9 @@ export default function UploadPage() {
       } else {
         setItems((prev) =>
           prev.map((it) =>
-            it.id === item.id ? { ...it, status: "queued", progress: 100 } : it
+            it.id === item.id
+              ? { ...it, status: "queued", progress: 100 }
+              : it
           )
         );
       }
@@ -146,9 +173,10 @@ export default function UploadPage() {
     if (!pendingItems.length) return;
 
     setIsUploading(true);
+    setIsCompleted(false);
 
-    // Upload 3 files at a time concurrently
     const chunkSize = 3;
+
     for (let i = 0; i < pendingItems.length; i += chunkSize) {
       const chunk = pendingItems.slice(i, i + chunkSize);
       await Promise.all(chunk.map((item) => uploadSingle(item, batchName)));
@@ -162,8 +190,38 @@ export default function UploadPage() {
     setItems((prev) => prev.filter((it) => it.id !== id));
   };
 
+  const completedCount = items.filter((it) => it.status === "queued").length;
+  const failedCount = items.filter((it) => it.status === "failed").length;
+  const readyCount = items.filter((it) => it.status === "idle").length;
+
+  const getFileIcon = (name: string) => {
+    const extension = name.split(".").pop()?.toLowerCase();
+
+    if (extension === "pdf") {
+      return (
+        <div className="rounded-xl bg-rose-50 p-3 text-rose-600">
+          <FileText className="h-5 w-5" />
+        </div>
+      );
+    }
+
+    if (["jpg", "jpeg", "png"].includes(extension || "")) {
+      return (
+        <div className="rounded-xl bg-violet-50 p-3 text-violet-600">
+          <FileImage className="h-5 w-5" />
+        </div>
+      );
+    }
+
+    return (
+      <div className="rounded-xl bg-slate-100 p-3 text-slate-600">
+        <File className="h-5 w-5" />
+      </div>
+    );
+  };
+
   return (
-    <div className="max-w-4xl mx-auto space-y-6">
+    <div className="mx-auto max-w-5xl space-y-8">
       <div className="sr-only" role="status" aria-live="polite">
         {isUploading
           ? "Uploading documents. Please wait."
@@ -171,42 +229,68 @@ export default function UploadPage() {
             ? "Upload process completed."
             : ""}
       </div>
+
+      {/* Heading */}
       <div>
-        <h1 className="text-3xl font-bold tracking-tight">Upload Documents</h1>
-        <p className="text-sm text-muted-foreground mt-1">
-          Upload PDF, JPG, or PNG business invoices and receipts.
+        <div className="mb-2 flex items-center gap-2 text-sm font-semibold text-indigo-600">
+          <Sparkles className="h-4 w-4" />
+          AI-Powered Document Processing
+        </div>
+
+        <h1 className="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
+          Upload Documents
+        </h1>
+
+        <p className="mt-2 text-sm text-slate-500 sm:text-base">
+          Upload your business invoices and receipts. Let AI extract and validate the information.
         </p>
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Batch Settings</CardTitle>
-          <CardDescription>
-            Optionally group these files into a named batch.
-          </CardDescription>
+      {/* Batch settings */}
+      <Card className="overflow-hidden border-slate-200 shadow-sm">
+        <CardHeader className="border-b border-slate-100 bg-gradient-to-r from-indigo-50 to-violet-50 px-6 py-5">
+          <div className="flex items-center gap-3">
+            <div className="rounded-xl bg-white p-2.5 text-indigo-600 shadow-sm">
+              <FolderOpen className="h-5 w-5" />
+            </div>
+            <div>
+              <CardTitle className="text-lg text-slate-900">
+                Batch Settings
+              </CardTitle>
+              <CardDescription className="mt-1">
+                Organize related documents under one batch name.
+              </CardDescription>
+            </div>
+          </div>
         </CardHeader>
-        <CardContent>
-          <div className="max-w-md">
+
+        <CardContent className="p-6">
+          <div className="max-w-lg">
             <label
               htmlFor="batch-name"
-              className="text-sm font-medium mb-1.5 block"
+              className="mb-2 block text-sm font-semibold text-slate-700"
             >
-              Batch Name (optional)
+              Batch Name <span className="font-normal text-slate-400">(optional)</span>
             </label>
+
             <Input
               id="batch-name"
-              placeholder="e.g. November Vendor Bills"
+              placeholder="e.g. December Vendor Bills"
               value={batchName}
               onChange={(e) => setBatchName(e.target.value)}
               disabled={isUploading}
+              className="h-11 border-slate-200 bg-white focus-visible:ring-indigo-500"
             />
+
+            <p className="mt-2 text-xs text-slate-400">
+              Give your upload a name to make it easier to organize later.
+            </p>
           </div>
         </CardContent>
       </Card>
 
-      {/* Drag & Drop Zone */}
+      {/* Drop zone */}
       <div
-
         role="button"
         tabIndex={0}
         aria-label="Choose documents to upload"
@@ -220,11 +304,14 @@ export default function UploadPage() {
         onDragLeave={onDragLeave}
         onDrop={onDrop}
         onClick={() => fileInputRef.current?.click()}
-        className={`border-2 border-dashed rounded-xl p-10 text-center cursor-pointer transition-colors duration-200 flex flex-col items-center justify-center gap-3 ${isDragging
-          ? "border-primary bg-primary/5"
-          : "border-slate-300 dark:border-slate-700 hover:border-slate-400 bg-slate-50/50 dark:bg-slate-900/30"
+        className={`group relative flex cursor-pointer flex-col items-center justify-center overflow-hidden rounded-3xl border-2 border-dashed px-6 py-14 text-center transition-all duration-300 ${isDragging
+            ? "scale-[1.01] border-indigo-500 bg-indigo-50"
+            : "border-indigo-200 bg-gradient-to-br from-indigo-50/80 via-white to-violet-50/80 hover:border-indigo-400 hover:shadow-xl hover:shadow-indigo-100/60"
           }`}
       >
+        <div className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-violet-200/30 blur-3xl" />
+        <div className="pointer-events-none absolute -bottom-20 -left-16 h-48 w-48 rounded-full bg-indigo-200/30 blur-3xl" />
+
         <input
           type="file"
           aria-label="Select PDF, JPG, or PNG documents"
@@ -234,93 +321,193 @@ export default function UploadPage() {
           accept=".pdf,.jpg,.jpeg,.png"
           onChange={(e) => {
             if (e.target.files) handleFilesSelected(e.target.files);
+            e.currentTarget.value = "";
           }}
         />
-        <div className="p-3 bg-white dark:bg-slate-800 rounded-full shadow-sm border">
-          <Upload className="h-6 w-6 text-primary" />
+
+        <div className="relative mb-5 rounded-2xl bg-gradient-to-br from-indigo-600 to-violet-600 p-5 text-white shadow-lg shadow-indigo-200 transition-transform duration-300 group-hover:-translate-y-1 group-hover:scale-105">
+          <Upload className="h-9 w-9" />
         </div>
-        <div>
-          <p className="font-semibold text-base">Click to upload or drag and drop</p>
-          <p className="text-xs text-muted-foreground mt-1">
-            Accepts PDF, JPG, and PNG files up to 20 MB each (up to 50 files)
-          </p>
+
+        <h2 className="relative text-xl font-bold text-slate-900">
+          {isDragging ? "Drop your files here" : "Drag and drop your files"}
+        </h2>
+
+        <p className="relative mt-2 text-sm text-slate-500">
+          or click anywhere in this area to browse your computer
+        </p>
+
+        <span className="relative mt-6 inline-flex items-center rounded-full bg-white px-5 py-2 text-sm font-semibold text-indigo-600 shadow-sm ring-1 ring-indigo-100">
+          <Upload className="mr-2 h-4 w-4" />
+          Choose Files
+        </span>
+
+        <div className="relative mt-7 flex flex-wrap items-center justify-center gap-3">
+          {["PDF", "JPG", "PNG"].map((type) => (
+            <span
+              key={type}
+              className="rounded-lg border border-slate-200 bg-white/80 px-3 py-1.5 text-xs font-bold text-slate-600"
+            >
+              {type}
+            </span>
+          ))}
+        </div>
+
+        <p className="relative mt-4 text-xs text-slate-400">
+          Maximum 20 MB per file · Up to 50 files
+        </p>
+      </div>
+
+      {/* Upload guidance */}
+      <div className="grid gap-3 sm:grid-cols-3">
+        <div className="flex items-center gap-3 rounded-2xl border border-slate-100 bg-white p-4 shadow-sm">
+          <div className="rounded-xl bg-emerald-50 p-2.5 text-emerald-600">
+            <ShieldCheck className="h-5 w-5" />
+          </div>
+          <div>
+            <p className="text-sm font-semibold text-slate-800">Secure Intake</p>
+            <p className="text-xs text-slate-400">Validated uploads</p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-3 rounded-2xl border border-slate-100 bg-white p-4 shadow-sm">
+          <div className="rounded-xl bg-blue-50 p-2.5 text-blue-600">
+            <FileText className="h-5 w-5" />
+          </div>
+          <div>
+            <p className="text-sm font-semibold text-slate-800">Multiple Files</p>
+            <p className="text-xs text-slate-400">Upload up to 50 files</p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-3 rounded-2xl border border-slate-100 bg-white p-4 shadow-sm">
+          <div className="rounded-xl bg-violet-50 p-2.5 text-violet-600">
+            <Sparkles className="h-5 w-5" />
+          </div>
+          <div>
+            <p className="text-sm font-semibold text-slate-800">AI Processing</p>
+            <p className="text-xs text-slate-400">Extract and validate</p>
+          </div>
         </div>
       </div>
 
-      {/* Selected Files List */}
+      {/* Selected files */}
       {items.length > 0 && (
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4">
-            <div>
-              <CardTitle>Selected Files ({items.length})</CardTitle>
-              <CardDescription>
-                Files to be uploaded and validated by intake rules
-              </CardDescription>
-            </div>
-            <div className="flex items-center gap-3">
-              {isCompleted && (
-                <Button asChild variant="outline">
-                  <Link href="/documents" className="flex items-center gap-2">
-                    View documents <ArrowRight className="h-4 w-4" />
-                  </Link>
+        <Card className="overflow-hidden border-slate-200 shadow-sm">
+          <CardHeader className="border-b border-slate-100 bg-white px-6 py-5">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <CardTitle className="text-lg text-slate-900">
+                  Selected Files ({items.length})
+                </CardTitle>
+                <CardDescription className="mt-1">
+                  Review your files before sending them for processing.
+                </CardDescription>
+
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <Badge className="border border-blue-100 bg-blue-50 text-blue-700 hover:bg-blue-50">
+                    {readyCount} Ready
+                  </Badge>
+                  <Badge className="border border-emerald-100 bg-emerald-50 text-emerald-700 hover:bg-emerald-50">
+                    {completedCount} Queued
+                  </Badge>
+                  <Badge className="border border-rose-100 bg-rose-50 text-rose-700 hover:bg-rose-50">
+                    {failedCount} Failed
+                  </Badge>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {isCompleted && (
+                  <Button asChild variant="outline" className="border-indigo-200 text-indigo-700">
+                    <Link href="/documents">
+                      View Documents
+                      <ArrowRight className="ml-2 h-4 w-4" />
+                    </Link>
+                  </Button>
+                )}
+
+                <Button
+                  onClick={startUpload}
+                  disabled={isUploading || readyCount === 0}
+                  className="bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-md shadow-indigo-200 hover:from-indigo-700 hover:to-violet-700"
+                >
+                  {isUploading ? (
+                    <>
+                      <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
+                      Uploading...
+                    </>
+                  ) : (
+                    <>
+                      <Upload className="mr-2 h-4 w-4" />
+                      Start Upload
+                    </>
+                  )}
                 </Button>
-              )}
-              <Button
-                onClick={startUpload}
-                disabled={isUploading || !items.some((it) => it.status === "idle")}
-              >
-                {isUploading ? "Uploading 3 at a time..." : "Start Upload"}
-              </Button>
+              </div>
             </div>
           </CardHeader>
-          <CardContent className="space-y-3">
+
+          <CardContent className="space-y-3 p-5">
             {items.map((item) => (
               <div
                 key={item.id}
-                className="flex flex-col sm:flex-row sm:items-center justify-between p-3.5 rounded-lg border bg-card text-card-foreground gap-3"
+                className="flex flex-col gap-4 rounded-2xl border border-slate-100 bg-white p-4 transition-colors hover:border-indigo-100 hover:bg-indigo-50/20 sm:flex-row sm:items-center sm:justify-between"
               >
-                <div className="flex items-center gap-3 min-w-0">
-                  <FileText className="h-5 w-5 text-muted-foreground shrink-0" />
+                <div className="flex min-w-0 items-center gap-3">
+                  {getFileIcon(item.name)}
+
                   <div className="min-w-0">
-                    <p className="text-sm font-medium truncate">{item.name}</p>
-                    <p className="text-xs text-muted-foreground">
+                    <p className="truncate text-sm font-semibold text-slate-800" title={item.name}>
+                      {item.name}
+                    </p>
+                    <p className="mt-1 text-xs text-slate-400">
                       {formatFileSize(item.size)}
                     </p>
+                    {item.status === "failed" && item.errorMessage && (
+                      <p className="mt-1 max-w-md text-xs text-rose-600">
+                        {item.errorMessage}
+                      </p>
+                    )}
                   </div>
                 </div>
 
-                <div className="flex items-center gap-3 shrink-0">
-                  {/* Progress bar when uploading */}
+                <div className="flex shrink-0 flex-wrap items-center gap-3">
                   {item.status === "uploading" && (
-                    <div className="w-24 sm:w-32 bg-slate-200 dark:bg-slate-700 rounded-full h-2 overflow-hidden">
+                    <div className="h-2 w-24 overflow-hidden rounded-full bg-slate-100 sm:w-32">
                       <div
-                        className="bg-primary h-2 rounded-full transition-all duration-300"
+                        className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-violet-500 transition-all duration-300"
                         style={{ width: `${item.progress}%` }}
                       />
                     </div>
                   )}
 
-                  {/* Status Badges */}
                   {item.status === "idle" && (
-                    <Badge variant="outline" className="text-slate-500">
+                    <Badge className="border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-50">
                       Ready
                     </Badge>
                   )}
+
                   {item.status === "uploading" && (
-                    <Badge className="bg-blue-600 text-white">
+                    <Badge className="border border-blue-100 bg-blue-50 text-blue-700 hover:bg-blue-50">
                       Uploading...
                     </Badge>
                   )}
+
                   {item.status === "queued" && (
-                    <Badge className="bg-blue-500 hover:bg-blue-600 text-white flex items-center gap-1">
-                      <CheckCircle2 className="h-3 w-3" /> Queued
+                    <Badge className="border border-emerald-100 bg-emerald-50 text-emerald-700 hover:bg-emerald-50">
+                      <CheckCircle2 className="mr-1 h-3 w-3" />
+                      Queued
                     </Badge>
                   )}
+
                   {item.status === "failed" && (
-                    <Badge variant="destructive" className="flex items-center gap-1">
-                      <AlertCircle className="h-3 w-3" /> Failed: {item.errorMessage}
+                    <Badge className="border border-rose-100 bg-rose-50 text-rose-700 hover:bg-rose-50">
+                      <AlertCircle className="mr-1 h-3 w-3" />
+                      Failed
                     </Badge>
                   )}
+
                   {item.status === "failed" && !isUploading && (
                     <Button
                       variant="outline"
@@ -328,23 +515,44 @@ export default function UploadPage() {
                       aria-label={`Retry upload for ${item.name}`}
                       onClick={() => retryUpload(item)}
                     >
+                      <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
                       Retry
                     </Button>
                   )}
 
                   {item.status === "idle" && !isUploading && (
-                    <button
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      aria-label={`Remove ${item.name}`}
                       onClick={() => removeFile(item.id)}
-                      className="text-xs text-muted-foreground hover:text-destructive px-1"
+                      className="text-slate-400 hover:bg-rose-50 hover:text-rose-600"
                     >
+                      <X className="mr-1 h-4 w-4" />
                       Remove
-                    </button>
+                    </Button>
                   )}
                 </div>
               </div>
             ))}
           </CardContent>
         </Card>
+      )}
+
+      {/* Completion message */}
+      {isCompleted && (
+        <div className="flex items-start gap-3 rounded-2xl border border-emerald-200 bg-emerald-50 p-5">
+          <div className="rounded-xl bg-white p-2 text-emerald-600 shadow-sm">
+            <CheckCircle2 className="h-5 w-5" />
+          </div>
+          <div>
+            <p className="font-semibold text-emerald-800">Upload process completed</p>
+            <p className="mt-1 text-sm text-emerald-700">
+              {completedCount} file(s) queued successfully and {failedCount} file(s) failed.
+              You can retry failed files or view your documents.
+            </p>
+          </div>
+        </div>
       )}
     </div>
   );

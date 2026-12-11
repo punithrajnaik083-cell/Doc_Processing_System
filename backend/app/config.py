@@ -11,6 +11,12 @@ class Settings(BaseSettings):
     STORAGE_BUCKET: str = "documents"
     ANTHROPIC_API_KEY: Optional[str] = None
     FIREBASE_SERVICE_ACCOUNT_PATH: Optional[str] = None
+    SMTP_HOST: str = "smtp.gmail.com"
+    SMTP_PORT: int = 587
+    SMTP_USERNAME: Optional[str] = None
+    SMTP_PASSWORD: Optional[str] = None
+    SMTP_FROM_EMAIL: Optional[str] = None
+    SMTP_FROM_NAME: str = "QlamAI"
 
     CLAUDE_MODEL: str = "claude-sonnet-5-5"
     AI_ENABLED: bool = True

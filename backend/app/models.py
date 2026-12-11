@@ -200,6 +200,9 @@ class User(Base):
 
     full_name = Column(String(255), nullable=True)
     is_active = Column(Boolean, nullable=False, server_default="true")
+    is_verified = Column(Boolean, nullable=False, server_default="false")
+    verification_token_hash = Column(String(64), nullable=True)
+    verification_token_expires_at = Column(DateTime(timezone=True), nullable=True)
 
     created_at = Column(
         DateTime(timezone=True),

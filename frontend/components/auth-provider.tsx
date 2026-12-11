@@ -30,6 +30,10 @@ interface AuthResponse {
     token_type: string;
     user: AuthUser;
 }
+interface RegistrationResponse {
+    message: string;
+    email: string;
+}
 
 interface AuthContextType {
     user: AuthUser | null;
@@ -40,7 +44,7 @@ interface AuthContextType {
         email: string,
         password: string,
         fullName: string
-    ) => Promise<void>;
+    ) => Promise<RegistrationResponse>;
     logout: () => void;
 }
 
@@ -125,8 +129,8 @@ export function AuthProvider({
         email: string,
         password: string,
         fullName: string
-    ) {
-        const response = await apiFetch<AuthResponse>("/api/auth/register", {
+    ): Promise<RegistrationResponse> {
+        const response = await apiFetch<RegistrationResponse>("/api/auth/register", {
             method: "POST",
             body: JSON.stringify({
                 email,
@@ -135,20 +139,19 @@ export function AuthProvider({
             }),
         });
 
-        setAccessToken(response.access_token);
-        setUser(response.user);
+        return response;
     }
 
     async function logout() {
-    clearAccessToken();
-    setUser(null);
+        clearAccessToken();
+        setUser(null);
 
-    try {
-        await signOut(auth);
-    } catch (error) {
-        console.error("Firebase sign-out failed:", error);
+        try {
+            await signOut(auth);
+        } catch (error) {
+            console.error("Firebase sign-out failed:", error);
+        }
     }
-}
 
     return (
         <AuthContext.Provider

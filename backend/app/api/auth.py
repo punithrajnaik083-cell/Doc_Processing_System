@@ -17,18 +17,28 @@ from app.schemas import (
     UserLogin,
     UserPublic,
     TokenResponse,
+    RegistrationResponse,
+    EmailVerificationRequest
 )
 from firebase_admin import auth as firebase_auth
 from firebase_admin.exceptions import FirebaseError
 
 from app.firebase_admin import initialize_firebase
 from app.schemas import FirebaseLogin
+import hashlib
+import secrets
+from datetime import datetime, timedelta, timezone
+from app.email_service import send_verification_email
 
 
 router = APIRouter(prefix="/api/auth", tags=["Authentication"])
 
 
-@router.post("/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/register",
+    response_model=RegistrationResponse,
+    status_code=status.HTTP_201_CREATED,
+)
 def register(
     payload: UserCreate,
     db: Session = Depends(get_db),
@@ -49,10 +59,20 @@ def register(
             detail="An account with this email already exists",
         )
 
+    verification_token = secrets.token_urlsafe(32)
+    token_hash = hashlib.sha256(
+        verification_token.encode("utf-8")
+    ).hexdigest()
+
     user = User(
         email=email,
         password_hash=hash_password(payload.password),
         full_name=payload.full_name.strip() if payload.full_name else None,
+        is_verified=False,
+        verification_token_hash=token_hash,
+        verification_token_expires_at=(
+            datetime.now(timezone.utc) + timedelta(minutes=30)
+        ),
     )
 
     db.add(user)
@@ -67,11 +87,59 @@ def register(
             detail="An account with this email already exists",
         )
 
-    access_token = create_access_token(str(user.id))
+    try:
+        send_verification_email(email, verification_token)
+    except Exception:
+        db.delete(user)
+        db.commit()
+
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Unable to send the verification email. Please try again later.",
+        )
+
+    return RegistrationResponse(
+        message="Registration successful. Please check your inbox to verify your email.",
+        email=email,
+    )
+
+@router.post("/verify-email")
+def verify_email(
+    payload: EmailVerificationRequest,
+    db: Session = Depends(get_db),
+):
+    token_hash = hashlib.sha256(
+        payload.token.encode("utf-8")
+    ).hexdigest()
+
+    user = db.scalar(
+        select(User).where(
+            User.verification_token_hash == token_hash
+        )
+    )
+
+    if user is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid verification link.",
+        )
+
+    expires_at = user.verification_token_expires_at
+
+    if expires_at is None or expires_at <= datetime.now(timezone.utc):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Verification link has expired. Please request a new one.",
+        )
+
+    user.is_verified = True
+    user.verification_token_hash = None
+    user.verification_token_expires_at = None
+
+    db.commit()
 
     return {
-        "access_token": access_token,
-        "user": user,
+        "message": "Email verified successfully. You can now log in."
     }
 
 
@@ -89,6 +157,12 @@ def login(
             detail="Incorrect email or password",
             headers={"WWW-Authenticate": "Bearer"},
         )
+
+    if not user.is_verified:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Please verify your email before logging in.",
+    )
 
     if not user.is_active:
         raise HTTPException(
@@ -168,6 +242,9 @@ def google_login(
             )
 
         user.firebase_uid = firebase_uid
+        user.is_verified = True
+        user.verification_token_hash = None
+        user.verification_token_expires_at = None
 
         if not user.full_name and full_name:
             user.full_name = full_name
@@ -178,6 +255,7 @@ def google_login(
             firebase_uid=firebase_uid,
             full_name=full_name,
             password_hash=None,
+            is_verified=True
         )
         db.add(user)
 

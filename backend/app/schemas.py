@@ -126,6 +126,14 @@ class UserCreate(BaseModel):
     password: str = Field(min_length=8, max_length=128)
     full_name: Optional[str] = Field(default=None, max_length=255)
 
+class RegistrationResponse(BaseModel):
+    message: str
+    email: str
+
+
+class EmailVerificationRequest(BaseModel):
+    token: str = Field(min_length=1)
+
 
 class UserLogin(BaseModel):
     email: str = Field(min_length=3, max_length=255)
@@ -137,7 +145,7 @@ class UserPublic(BaseModel):
     email: str
     full_name: Optional[str] = None
     is_active: bool
-
+    is_verified: bool
     model_config = ConfigDict(from_attributes=True)
 
 
