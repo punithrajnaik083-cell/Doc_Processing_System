@@ -149,12 +149,12 @@ app.add_middleware(
         "http://127.0.0.1:3000",
         "http://localhost:3002",
         "http://127.0.0.1:3002",
+        settings.FRONTEND_ORIGIN.rstrip("/"),
     ],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
 app.include_router(documents_router)
 app.include_router(dashboard_router)
 app.include_router(export_router)
