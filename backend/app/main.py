@@ -20,13 +20,53 @@ from app.api.auth import router as auth_router
 from sqlalchemy import text
 from app.db import SessionLocal
 from datetime import datetime, timezone
+import os
+import subprocess
+import sys
+from contextlib import asynccontextmanager
 
 
 # Structured JSON logger
 logger = logging.getLogger("doc_agent")
 logging.basicConfig(level=logging.INFO)
 
-app = FastAPI(title="Document Processing Agent API", version="0.1.0")
+worker_process = None
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    global worker_process
+
+    backend_dir = os.path.dirname(
+        os.path.dirname(os.path.abspath(__file__))
+    )
+
+    logger.info("Starting background document worker...")
+
+    worker_process = subprocess.Popen(
+        [sys.executable, "-m", "app.worker"],
+        cwd=backend_dir,
+    )
+
+    try:
+        yield
+    finally:
+        if worker_process and worker_process.poll() is None:
+            logger.info("Stopping background document worker...")
+            worker_process.terminate()
+
+            try:
+                worker_process.wait(timeout=30)
+            except subprocess.TimeoutExpired:
+                worker_process.kill()
+                worker_process.wait()
+
+
+app = FastAPI(
+    title="Document Processing Agent API",
+    version="0.1.0",
+    lifespan=lifespan,
+)
 app.state.limiter = limiter
 
 
