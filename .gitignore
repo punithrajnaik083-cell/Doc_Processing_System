@@ -40,3 +40,5 @@ Thumbs.db
 
 # Backup files
 frontend/app/page-backup.tsx
+
+frontend/.env.production
