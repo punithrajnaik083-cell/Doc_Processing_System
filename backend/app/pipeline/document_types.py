@@ -4,74 +4,52 @@
 DOCUMENT_TYPES = {
     "Tax Invoice": {
         "required_fields": [
-            "doc_no",
-            "doc_date",
-            "vendor_name",
-            "vendor_gstin",
-            "total",
+            "doc_no", "doc_date", "vendor_name", "vendor_gstin", "total",
+        ],
+    },
+    "Invoice": {
+        "required_fields": [
+            "doc_no", "doc_date", "vendor_name", "total",
         ],
     },
     "Delivery Challan": {
         "required_fields": [
-            "doc_no",
-            "doc_date",
-            "vendor_name",
-            "buyer_name",
-            "items",
+            "doc_no", "doc_date",
         ],
     },
     "Purchase Order": {
         "required_fields": [
-            "doc_no",
-            "doc_date",
-            "vendor_name",
-            "buyer_name",
-            "items",
+            "doc_no", "doc_date", "total",
         ],
     },
     "Receipt": {
         "required_fields": [
-            "doc_no",
-            "doc_date",
-            "vendor_name",
-            "total",
+            "doc_date", "vendor_name", "total",
         ],
     },
     "Credit Note": {
         "required_fields": [
-            "doc_no",
-            "doc_date",
-            "vendor_name",
-            "total",
+            "doc_no", "doc_date", "vendor_name", "total",
         ],
     },
     "Debit Note": {
         "required_fields": [
-            "doc_no",
-            "doc_date",
-            "vendor_name",
-            "total",
+            "doc_no", "doc_date", "vendor_name", "total",
         ],
     },
     "Quotation": {
         "required_fields": [
-            "doc_no",
-            "doc_date",
-            "vendor_name",
-            "buyer_name",
-            "items",
+            "doc_date", "vendor_name", "total",
         ],
     },
     "Bank Statement": {
         "required_fields": [
-            "account_holder",
-            "transactions",
+            "doc_date",
         ],
     },
     "Shipping Document": {
         "required_fields": [
-            "tracking_number",
-            "transporter",
+            "tracking_number", "transporter",
         ],
     },
 }

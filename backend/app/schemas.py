@@ -71,6 +71,24 @@ class DocumentListResponse(BaseModel):
 
     model_config = ConfigDict(from_attributes=True)
 
+class BankTransactionSchema(BaseModel):
+    transaction_date: Optional[str] = None
+    description: Optional[str] = None
+    debit: Optional[float] = None
+    credit: Optional[float] = None
+    balance: Optional[float] = None
+    reference: Optional[str] = None
+
+
+class BankStatementSchema(BaseModel):
+    account_holder: Optional[str] = None
+    account_number: Optional[str] = None
+    statement_period_start: Optional[str] = None
+    statement_period_end: Optional[str] = None
+    opening_balance: Optional[float] = None
+    closing_balance: Optional[float] = None
+    transactions: list[BankTransactionSchema] = Field(default_factory=list)    
+
 
 class DocumentDetail(BaseModel):
     id: UUID
@@ -99,6 +117,7 @@ class DocumentDetail(BaseModel):
     created_at: datetime
     updated_at: datetime
     fields: Optional[ExtractedFieldsSchema] = None
+    bank_statement: Optional[BankStatementSchema] = None
     flags: list[ValidationFlagSchema] = Field(default_factory=list)
     events: list[ProcessingEventSchema] = Field(default_factory=list)
     preview_url: Optional[str] = None

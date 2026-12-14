@@ -27,16 +27,28 @@ DocType = Literal[
 ]
 
 
+
+class BankTransaction(BaseModel):
+    transaction_date: Optional[str] = None  # Preserve printed date for validation
+    description: Optional[str] = None
+    debit: Optional[float] = None
+    credit: Optional[float] = None
+    balance: Optional[float] = None
+    reference: Optional[str] = None
+
+
 class AiExtraction(BaseModel):
     document_type: DocType
+
+    # Invoice and business document fields
     invoice_number: Optional[str] = None
-    invoice_date: Optional[str] = None  # YYYY-MM-DD
+    invoice_date: Optional[str] = None
     vendor_name: Optional[str] = None
     vendor_gstin: Optional[str] = None
     buyer_name: Optional[str] = None
     buyer_gstin: Optional[str] = None
     place_of_supply: Optional[str] = None
-    subtotal: Optional[float] = None  # wire format only: convert to Decimal at once
+    subtotal: Optional[float] = None
     cgst: Optional[float] = None
     sgst: Optional[float] = None
     igst: Optional[float] = None
@@ -45,7 +57,18 @@ class AiExtraction(BaseModel):
     currency: Optional[str] = None
     tracking_number: Optional[str] = None
     transporter: Optional[str] = None
+
+    # Bank statement fields
+    account_holder: Optional[str] = None
+    account_number: Optional[str] = None
+    statement_period_start: Optional[str] = None
+    statement_period_end: Optional[str] = None
+    opening_balance: Optional[float] = None
+    closing_balance: Optional[float] = None
+    transactions: Optional[list[BankTransaction]] = None
+
     notes: str = ""
+
 
 
 @dataclass
@@ -77,6 +100,27 @@ Fill in the output fields:
 - subtotal: the taxable value before GST. cgst, sgst (also UTGST) and igst: tax amounts in rupees, not percentages. round_off: may be negative. total_amount: the final amount payable.
 - Amounts are plain numbers: no commas, no currency symbols. A rupee sign misread as "2", "7" or "%" at the start of an amount is a common OCR error; check the image.
 - currency: ISO code, INR unless the document clearly shows another currency.
+
+BANK STATEMENT EXTRACTION RULES (apply when document_type is Bank Statement):
+- account_holder: account holder's name exactly as printed.
+- account_number: account number exactly as printed. Do not confuse it with customer IDs or reference numbers.
+- statement_period_start and statement_period_end: statement period boundaries, preserving the printed date format.
+- opening_balance: opening balance at the beginning of the statement.
+- closing_balance: closing balance at the end of the statement.
+- transactions: extract each visible transaction as a separate entry:
+  - transaction_date: preserve the exact printed date; do not correct invalid dates.
+  - description: transaction narration or description.
+  - debit: money withdrawn or debited. Use null if absent.
+  - credit: money deposited or credited. Use null if absent.
+  - balance: running balance after the transaction, if printed.
+  - reference: cheque number, UTR, or transaction reference, if printed.
+- Amounts must be numeric, without currency symbols or commas.
+- Do not invent missing transactions, dates, amounts, or balances.
+- Do not treat opening or closing balances as transactions.
+- Preserve transaction order as printed.
+- If a transaction row is unclear, leave uncertain fields null rather than guessing.
+- For all other document types, leave bank statement fields null.
+
 - notes: an empty string, or one short sentence about anything that looks wrong or suspicious (for example a total that doesn't add up, an altered number, a tax invoice without a GSTIN).
 
 OCR TEXT:
@@ -166,7 +210,7 @@ def extract_with_ai(
 
         response = client.messages.parse(
             model=settings.CLAUDE_MODEL,
-            max_tokens=1500,
+            max_tokens=4096,
             messages=messages,
             output_format=AiExtraction,
         )

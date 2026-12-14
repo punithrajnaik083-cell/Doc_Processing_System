@@ -163,6 +163,73 @@ def test_get_document_detail():
     assert data["preview_url"] == "https://signed-url.example/test.jpg"
 
     mock_get.assert_called_once()
+
+def test_get_bank_statement_detail_includes_transactions():
+    now = datetime.now(timezone.utc)
+    document_id = UUID("00000000-0000-0000-0000-000000000795")
+
+    ai_raw = {
+        "account_holder": "Test Account Holder",
+        "account_number": "1234567890",
+        "statement_period_start": "01/11/2026",
+        "statement_period_end": "30/11/2026",
+        "opening_balance": 10000.0,
+        "closing_balance": 9500.0,
+        "transactions": [
+            {
+                "transaction_date": "05/11/2026",
+                "description": "ATM Withdrawal",
+                "debit": 500.0,
+                "credit": None,
+                "balance": 9500.0,
+                "reference": "ATM001",
+            }
+        ],
+    }
+
+    extracted_fields = ExtractedField(
+        document_id=document_id,
+        ai_raw=ai_raw,
+    )
+
+    doc = Document(
+        id=document_id,
+        user_id=TEST_USER.id,
+        filename="bank_statement.pdf",
+        ext="pdf",
+        mime_type="application/pdf",
+        size_bytes=100,
+        sha256="d" * 64,
+        status="valid",
+        doc_type="Bank Statement",
+        created_at=now,
+        updated_at=now,
+        ai_input_tokens=0,
+        ai_output_tokens=0,
+        attempts=0,
+        extracted_fields=extracted_fields,
+    )
+
+    with patch(
+        "app.api.documents._get_owned_document",
+        return_value=doc,
+    ):
+        response = client.get(f"/api/documents/{document_id}")
+
+    assert response.status_code == 200
+
+    data = response.json()
+    bank = data["bank_statement"]
+
+    assert bank["account_holder"] == "Test Account Holder"
+    assert bank["account_number"] == "1234567890"
+    assert bank["opening_balance"] == 10000.0
+    assert bank["closing_balance"] == 9500.0
+    assert len(bank["transactions"]) == 1
+    assert bank["transactions"][0]["description"] == "ATM Withdrawal"
+    assert bank["transactions"][0]["debit"] == 500.0
+    assert bank["transactions"][0]["reference"] == "ATM001"
+
 def test_get_document_detail_includes_flags_and_events():
     now = datetime.now(timezone.utc)
     document_id = UUID("00000000-0000-0000-0000-000000000790")

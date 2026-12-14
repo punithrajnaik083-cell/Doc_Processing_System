@@ -262,6 +262,22 @@ def merge_extractions(
     # AI raw JSON
     ai_raw = ai_data.model_dump() if ai_data else None
 
+    bank_statement = None
+
+    if ai_data and final_doc_type == "Bank Statement":
+        bank_statement = {
+            "account_holder": ai_data.account_holder,
+            "account_number": ai_data.account_number,
+            "statement_period_start": ai_data.statement_period_start,
+            "statement_period_end": ai_data.statement_period_end,
+            "opening_balance": ai_data.opening_balance,
+            "closing_balance": ai_data.closing_balance,
+            "transactions": [
+                transaction.model_dump()
+                for transaction in (ai_data.transactions or [])
+            ],
+        }
+
     # Rules raw JSON
     rules_raw: dict[str, Any] = {}
     for k, v in rf.items():
@@ -277,6 +293,7 @@ def merge_extractions(
     return {
         "doc_type": final_doc_type,
         "fields": merged_fields,
+        "bank_statement": bank_statement,
         "sources": sources,
         "ai_raw": ai_raw,
         "rules_raw": rules_raw,
@@ -649,6 +666,7 @@ def process_document(document_id: UUID) -> None:
             ai_total=merged.get("ai_total"),
             rules_total=merged.get("rules_total"),
             ai_note=merged.get("ai_note"),
+            bank_statement=merged.get("bank_statement"),
             duplicate_of=duplicate_of,
             same_file_as=same_file_as,
             raw_date=getattr(rules_res, "raw_date", None),

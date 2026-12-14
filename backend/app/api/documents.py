@@ -43,6 +43,7 @@ from app.models import (
 from app.pipeline.intake import check_file
 from app.pipeline.validate import ValidationContext, validate, decide_status
 from app.schemas import (
+    BankStatementSchema,
     DocumentDetail,
     DocumentListResponse,
     DocumentSummary,
@@ -677,6 +678,20 @@ def get_document_detail(
         )
         for e in sorted_events
     ]
+    bank_statement_schema = None
+
+    if doc.doc_type == "Bank Statement" and doc.extracted_fields:
+        ai_raw = doc.extracted_fields.ai_raw or {}
+
+        bank_statement_schema = BankStatementSchema(
+            account_holder=ai_raw.get("account_holder"),
+            account_number=ai_raw.get("account_number"),
+            statement_period_start=ai_raw.get("statement_period_start"),
+            statement_period_end=ai_raw.get("statement_period_end"),
+            opening_balance=ai_raw.get("opening_balance"),
+            closing_balance=ai_raw.get("closing_balance"),
+            transactions=ai_raw.get("transactions") or [],
+        )
 
     preview_link = None
 
@@ -722,6 +737,7 @@ def get_document_detail(
         created_at=doc.created_at,
         updated_at=doc.updated_at,
         fields=fields_schema,
+        bank_statement=bank_statement_schema,
         flags=flags_schema,
         events=events_schema,
         preview_url=preview_link,

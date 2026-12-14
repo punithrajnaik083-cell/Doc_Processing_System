@@ -633,7 +633,757 @@ def test_purchase_order_skips_gst_validation():
     codes = [flag.code for flag in flags]
 
     assert "gstin_format" not in codes
-    assert "gstin_checksum" not in codes    
+    assert "gstin_checksum" not in codes
+
+# ---------------------------------------------------------
+# Bank statement validation tests
+# ---------------------------------------------------------
+
+def make_bank_context(**overrides):
+    values = {
+        "doc_type": "Bank Statement",
+        "read_method": "text",
+        "ocr_confidence": None,
+        "corrected_fields": [],
+        "ai_total": None,
+        "rules_total": None,
+        "ai_note": None,
+        "today": date(2026, 11, 19),
+        "bank_statement": {
+            "account_holder": "ABC Traders",
+            "account_number": "1234567890",
+            "statement_period_start": "01/11/2026",
+            "statement_period_end": "30/11/2026",
+            "opening_balance": 10000,
+            "closing_balance": 10500,
+            "transactions": [
+                {
+                    "transaction_date": "05/11/2026",
+                    "description": "Customer payment",
+                    "debit": None,
+                    "credit": 2000,
+                    "balance": 12000,
+                },
+                {
+                    "transaction_date": "10/11/2026",
+                    "description": "Supplier payment",
+                    "debit": 1500,
+                    "credit": None,
+                    "balance": 10500,
+                },
+            ],
+        },
+    }
+    values.update(overrides)
+    return ValidationContext(**values)
 
 
+def test_valid_bank_statement_has_no_flags():
+    flags = validate(
+        {"doc_date": "2026-11-19"},
+        make_bank_context(),
+    )
 
+    assert flags == []
+
+
+def test_invalid_bank_transaction_date():
+    bank = make_bank_context().bank_statement.copy()
+    bank["transactions"] = [
+        {
+            "transaction_date": "31/02/2026",
+            "debit": 100,
+            "credit": None,
+            "balance": 9900,
+        }
+    ]
+
+    flags = validate(
+        {"doc_date": "2026-11-30"},
+        make_bank_context(bank_statement=bank),
+    )
+
+    assert any(
+        f.code == "bank_transaction_date_invalid"
+        for f in flags
+    )
+    assert decide_status(flags) == "needs_review"
+
+
+def test_bank_closing_balance_mismatch():
+    bank = make_bank_context().bank_statement.copy()
+    bank["closing_balance"] = 9999.99
+
+    flags = validate(
+        {"doc_date": "2026-11-30"},
+        make_bank_context(bank_statement=bank),
+    )
+
+    assert any(
+        f.code == "bank_closing_balance_mismatch"
+        for f in flags
+    )
+
+
+def test_bank_running_balance_mismatch():
+    bank = make_bank_context().bank_statement.copy()
+    bank["transactions"][0]["balance"] = 11500
+
+    flags = validate(
+        {"doc_date": "2026-11-30"},
+        make_bank_context(bank_statement=bank),
+    )
+
+    assert any(
+        f.code == "bank_running_balance_mismatch"
+        for f in flags
+    )
+
+
+def test_bank_negative_transaction_amount():
+    bank = make_bank_context().bank_statement.copy()
+    bank["transactions"][0]["credit"] = -2000
+
+    flags = validate(
+        {"doc_date": "2026-11-30"},
+        make_bank_context(bank_statement=bank),
+    )
+
+    assert any(
+        f.code == "bank_transaction_negative_amount"
+        for f in flags
+    )
+
+
+def test_invalid_numeric_amount_is_flagged():
+    fields = make_valid_fields(subtotal="ABC")
+
+    flags = validate(fields, make_context())
+
+    assert any(
+        f.code == "amount_invalid" and f.field == "subtotal"
+        for f in flags
+    )
+
+    assert decide_status(flags) == "needs_review"
+
+def test_negative_subtotal_is_invalid():
+    fields = make_valid_fields(subtotal=Decimal("-1000.00"))
+
+    flags = validate(fields, make_context())
+
+    assert any(
+        f.code == "amount_negative" and f.field == "subtotal"
+        for f in flags
+    )
+
+    assert decide_status(flags) == "needs_review"
+
+def test_credit_note_skips_gst_supply_and_tax_rate_checks():
+    fields = make_valid_fields(
+        vendor_gstin="29ABCDE1234F1ZW",
+        buyer_gstin="27ABCDE1234F1ZW",
+        place_of_supply="Maharashtra",
+        cgst=Decimal("90.00"),
+        sgst=Decimal("90.00"),
+        igst=Decimal("0.00"),
+    )
+
+    flags = validate(fields, make_context(doc_type="Credit Note"))
+
+    gst_specific_codes = {
+        "supply_type",
+        "tax_rate_unusual",
+        "tax_rate_retired",
+        "cgst_sgst_unequal",
+        "igst_and_cgst",
+    }
+
+    assert not any(f.code in gst_specific_codes for f in flags)
+
+
+def test_debit_note_skips_gst_supply_and_tax_rate_checks():
+    fields = make_valid_fields(
+        vendor_gstin="29ABCDE1234F1ZW",
+        buyer_gstin="27ABCDE1234F1ZW",
+        place_of_supply="Maharashtra",
+        cgst=Decimal("90.00"),
+        sgst=Decimal("90.00"),
+        igst=Decimal("0.00"),
+    )
+
+    flags = validate(fields, make_context(doc_type="Debit Note"))
+
+    gst_specific_codes = {
+        "supply_type",
+        "tax_rate_unusual",
+        "tax_rate_retired",
+        "cgst_sgst_unequal",
+        "igst_and_cgst",
+    }
+
+    assert not any(f.code in gst_specific_codes for f in flags)
+
+def test_invalid_calendar_date_is_unreadable():
+    fields = make_valid_fields(doc_date=None)
+
+    flags = validate(
+        fields,
+        make_context(raw_date="31/02/2026"),
+    )
+
+    assert any(
+        f.code == "date_unreadable" and f.field == "doc_date"
+        for f in flags
+    )
+
+    assert decide_status(flags) == "needs_review"
+
+def test_document_number_with_only_spaces_is_missing():
+    fields = make_valid_fields(doc_no="   ")
+
+    flags = validate(fields, make_context())
+
+    assert any(
+        f.code == "missing_required" and f.field == "doc_no"
+        for f in flags
+    )
+
+def test_missing_ocr_confidence_does_not_crash():
+    flags = validate(
+        make_valid_fields(),
+        make_context(read_method="ocr", ocr_confidence=None),
+    )
+
+    assert not any(
+        f.code == "low_ocr_confidence"
+        for f in flags
+    )
+
+def test_bank_missing_statement_start_date():
+    bank = make_bank_context().bank_statement.copy()
+    bank["statement_period_start"] = None
+
+    flags = validate(
+        {"doc_date": "2026-11-30"},
+        make_bank_context(bank_statement=bank),
+    )
+
+    assert any(
+        f.code == "bank_statement_period_invalid"
+        and f.field == "statement_period_start"
+        for f in flags
+    )
+
+    assert decide_status(flags) == "needs_review"
+
+def test_bank_missing_opening_balance():
+    bank = make_bank_context().bank_statement.copy()
+    bank["opening_balance"] = None
+
+    flags = validate(
+        {"doc_date": "2026-11-30"},
+        make_bank_context(bank_statement=bank),
+    )
+
+    assert any(
+        f.code == "bank_opening_balance_missing"
+        for f in flags
+    )
+
+    assert decide_status(flags) == "needs_review"
+
+def test_bank_missing_closing_balance():
+    bank = make_bank_context().bank_statement.copy()
+    bank["closing_balance"] = None
+
+    flags = validate(
+        {"doc_date": "2026-11-30"},
+        make_bank_context(bank_statement=bank),
+    )
+
+    assert any(
+        f.code == "bank_closing_balance_missing"
+        for f in flags
+    )
+
+    assert decide_status(flags) == "needs_review"
+
+def test_bank_missing_transactions():
+    bank = make_bank_context().bank_statement.copy()
+    bank["transactions"] = []
+
+    flags = validate(
+        {"doc_date": "2026-11-30"},
+        make_bank_context(bank_statement=bank),
+    )
+
+    assert any(
+        f.code == "bank_transactions_missing"
+        for f in flags
+    )
+
+    assert decide_status(flags) == "needs_review"
+def test_bank_invalid_transaction_structure():
+    bank = make_bank_context().bank_statement.copy()
+    bank["transactions"] = ["invalid transaction"]
+
+    flags = validate(
+        {"doc_date": "2026-11-30"},
+        make_bank_context(bank_statement=bank),
+    )
+
+    assert any(
+        f.code == "bank_transaction_invalid"
+        for f in flags
+    )
+
+    assert decide_status(flags) == "needs_review"
+
+def test_bank_transaction_missing_amount():
+    bank = make_bank_context().bank_statement.copy()
+    bank["transactions"] = [
+        {
+            "transaction_date": "05/11/2026",
+            "description": "Customer payment",
+            "debit": None,
+            "credit": None,
+            "balance": 10000,
+        }
+    ]
+
+    flags = validate(
+        {"doc_date": "2026-11-30"},
+        make_bank_context(bank_statement=bank),
+    )
+
+    assert any(
+        f.code == "bank_transaction_amount_missing"
+        for f in flags
+    )
+
+    assert decide_status(flags) == "needs_review"
+
+def test_bank_invalid_opening_balance():
+    bank = make_bank_context().bank_statement.copy()
+    bank["opening_balance"] = "invalid"
+
+    flags = validate(
+        {"doc_date": "2026-11-30"},
+        make_bank_context(bank_statement=bank),
+    )
+
+    assert any(
+        f.code == "bank_opening_balance_invalid"
+        for f in flags
+    )
+
+    assert decide_status(flags) == "needs_review"
+
+def test_bank_invalid_closing_balance():
+    bank = make_bank_context().bank_statement.copy()
+    bank["closing_balance"] = "invalid"
+
+    flags = validate(
+        {"doc_date": "2026-11-30"},
+        make_bank_context(bank_statement=bank),
+    )
+
+    assert any(
+        f.code == "bank_closing_balance_invalid"
+        for f in flags
+    )
+
+    assert decide_status(flags) == "needs_review"
+
+def test_bank_statement_period_start_after_end():
+    bank = make_bank_context().bank_statement.copy()
+    bank["statement_period_start"] = "30/11/2026"
+    bank["statement_period_end"] = "01/11/2026"
+
+    flags = validate(
+        {"doc_date": "2026-11-30"},
+        make_bank_context(bank_statement=bank),
+    )
+
+    assert any(
+        f.code == "bank_statement_period_invalid"
+        and f.field == "statement_period_start"
+        for f in flags
+    )
+
+    assert decide_status(flags) == "needs_review"
+    assert not any(
+        f.code == "bank_closing_balance_mismatch"
+        for f in flags
+    )
+
+def test_bank_transaction_outside_statement_period():
+    bank = make_bank_context().bank_statement.copy()
+    bank["transactions"] = [
+        {
+            "transaction_date": "01/12/2026",
+            "description": "Customer payment",
+            "debit": None,
+            "credit": 100,
+            "balance": 10100,
+        }
+    ]
+
+    flags = validate(
+        {"doc_date": "2026-11-30"},
+        make_bank_context(bank_statement=bank),
+    )
+
+    assert any(
+        f.code == "bank_transaction_outside_period"
+        for f in flags
+    )
+
+    assert decide_status(flags) == "needs_review"
+
+def test_bank_transaction_cannot_have_both_debit_and_credit():
+    bank = make_bank_context().bank_statement.copy()
+    bank["transactions"] = [
+        {
+            "transaction_date": "05/11/2026",
+            "description": "Invalid transaction",
+            "debit": 500,
+            "credit": 1000,
+            "balance": 10500,
+        }
+    ]
+
+    flags = validate(
+        {"doc_date": "2026-11-30"},
+        make_bank_context(bank_statement=bank),
+    )
+
+    assert any(
+        f.code == "bank_transaction_debit_credit_conflict"
+        for f in flags
+    )
+
+    assert decide_status(flags) == "needs_review"
+
+def test_bank_invalid_transaction_amount():
+    bank = make_bank_context().bank_statement.copy()
+    bank["transactions"] = [
+        {
+            "transaction_date": "05/11/2026",
+            "description": "Customer payment",
+            "debit": "invalid",
+            "credit": None,
+            "balance": 10000,
+        }
+    ]
+
+    flags = validate(
+        {"doc_date": "2026-11-30"},
+        make_bank_context(bank_statement=bank),
+    )
+
+    assert any(
+        f.code == "bank_transaction_amount_invalid"
+        for f in flags
+    )
+
+    assert decide_status(flags) == "needs_review"
+
+def test_bank_invalid_running_balance():
+    bank = make_bank_context().bank_statement.copy()
+    bank["transactions"] = [
+        {
+            "transaction_date": "05/11/2026",
+            "description": "Customer payment",
+            "debit": None,
+            "credit": 2000,
+            "balance": "invalid",
+        }
+    ]
+
+    flags = validate(
+        {"doc_date": "2026-11-30"},
+        make_bank_context(bank_statement=bank),
+    )
+
+    assert any(
+        f.code == "bank_transaction_balance_invalid"
+        for f in flags
+    )
+
+    assert decide_status(flags) == "needs_review"
+
+def test_bank_missing_transaction_date():
+    bank = make_bank_context().bank_statement.copy()
+    bank["transactions"] = [
+        {
+            "transaction_date": None,
+            "description": "Customer payment",
+            "debit": None,
+            "credit": 2000,
+            "balance": 12000,
+        }
+    ]
+
+    flags = validate(
+        {"doc_date": "2026-11-30"},
+        make_bank_context(bank_statement=bank),
+    )
+
+    assert any(
+        f.code == "bank_transaction_date_invalid"
+        for f in flags
+    )
+
+    assert decide_status(flags) == "needs_review"
+
+def test_bank_transaction_before_statement_period():
+    bank = make_bank_context().bank_statement.copy()
+    bank["transactions"] = [
+        {
+            "transaction_date": "31/10/2026",
+            "description": "Customer payment",
+            "debit": None,
+            "credit": 2000,
+            "balance": 12000,
+        }
+    ]
+
+    flags = validate(
+        {"doc_date": "2026-11-30"},
+        make_bank_context(bank_statement=bank),
+    )
+
+    assert any(
+        f.code == "bank_transaction_outside_period"
+        for f in flags
+    )
+
+    assert decide_status(flags) == "needs_review"
+
+def test_bank_missing_statement_end_date():
+    bank = make_bank_context().bank_statement.copy()
+    bank["statement_period_end"] = None
+
+    flags = validate(
+        {"doc_date": "2026-11-30"},
+        make_bank_context(bank_statement=bank),
+    )
+
+    assert any(
+        f.code == "bank_statement_period_invalid"
+        and f.field == "statement_period_end"
+        for f in flags
+    )
+
+    assert decide_status(flags) == "needs_review"
+
+def test_bank_invalid_statement_start_date():
+    bank = make_bank_context().bank_statement.copy()
+    bank["statement_period_start"] = "31/02/2026"
+
+    flags = validate(
+        {"doc_date": "2026-11-30"},
+        make_bank_context(bank_statement=bank),
+    )
+
+    assert any(
+        f.code == "bank_statement_period_invalid"
+        and f.field == "statement_period_start"
+        for f in flags
+    )
+
+    assert decide_status(flags) == "needs_review"
+
+def test_bank_invalid_statement_end_date():
+    bank = make_bank_context().bank_statement.copy()
+    bank["statement_period_end"] = "31/02/2026"
+
+    flags = validate(
+        {"doc_date": "2026-11-30"},
+        make_bank_context(bank_statement=bank),
+    )
+
+    assert any(
+        f.code == "bank_statement_period_invalid"
+        and f.field == "statement_period_end"
+        for f in flags
+    )
+
+    assert decide_status(flags) == "needs_review"
+
+def test_bank_transaction_zero_amounts():
+    bank = make_bank_context().bank_statement.copy()
+    bank["transactions"] = [
+        {
+            "transaction_date": "05/11/2026",
+            "description": "Invalid zero transaction",
+            "debit": 0,
+            "credit": 0,
+            "balance": 10000,
+        }
+    ]
+
+    flags = validate(
+        {"doc_date": "2026-11-30"},
+        make_bank_context(bank_statement=bank),
+    )
+
+    assert any(
+        f.code == "bank_transaction_amount_missing"
+        for f in flags
+    )
+
+    assert decide_status(flags) == "needs_review"
+
+def test_bank_statement_missing_extraction_data_needs_review():
+    flags = validate(
+        {"doc_date": "2026-11-30"},
+        make_context(
+            doc_type="Bank Statement",
+            bank_statement=None,
+        ),
+    )
+
+    assert any(
+        f.code == "bank_statement_period_invalid"
+        for f in flags
+    )
+    assert any(
+        f.code == "bank_transactions_missing"
+        for f in flags
+    )
+    assert decide_status(flags) == "needs_review"
+
+def test_bank_closing_balance_mismatch_is_error():
+    bank = make_bank_context().bank_statement.copy()
+    bank["closing_balance"] = 10499.00
+
+    flags = validate(
+        {"doc_date": "2026-11-30"},
+        make_bank_context(bank_statement=bank),
+    )
+
+    assert any(
+        f.code == "bank_closing_balance_mismatch"
+        for f in flags
+    )
+    assert decide_status(flags) == "needs_review"
+
+def test_bank_running_balance_mismatch_is_error():
+    bank = make_bank_context().bank_statement.copy()
+    bank["transactions"] = [
+        {
+            "transaction_date": "05/11/2026",
+            "description": "Test debit",
+            "debit": 500,
+            "credit": 0,
+            "balance": 9600,
+        }
+    ]
+
+    flags = validate(
+        {"doc_date": "2026-11-30"},
+        make_bank_context(bank_statement=bank)
+    )
+
+    assert any(
+        f.code == "bank_running_balance_mismatch"
+        for f in flags
+    )
+    assert decide_status(flags) == "needs_review"
+
+def test_bank_missing_transaction_amount_skips_reconciliation():
+    bank = make_bank_context().bank_statement.copy()
+    bank["transactions"] = [
+        {
+            "transaction_date": "05/11/2026",
+            "description": "Incomplete transaction",
+            "debit": None,
+            "credit": None,
+            "balance": 10000,
+        }
+    ]
+
+    flags = validate(
+        {"doc_date": "2026-11-30"},
+        make_bank_context(bank_statement=bank)
+    )
+
+    assert any(
+        f.code == "bank_transaction_amount_missing"
+        for f in flags
+    )
+    assert not any(
+        f.code == "bank_closing_balance_mismatch"
+        for f in flags
+    )
+    assert decide_status(flags) == "needs_review"
+
+def test_bank_invalid_transaction_amount_skips_reconciliation():
+    bank = make_bank_context().bank_statement.copy()
+    bank["transactions"] = [
+        {
+            "transaction_date": "05/11/2026",
+            "description": "Invalid debit",
+            "debit": "abc",
+            "credit": None,
+            "balance": 9000,
+        }
+    ]
+
+    flags = validate(
+        {"doc_date": "2026-11-30"},
+        make_bank_context(bank_statement=bank)
+    )
+
+    assert any(
+        f.code == "bank_transaction_amount_invalid"
+        for f in flags
+    )
+    assert not any(
+        f.code == "bank_closing_balance_mismatch"
+        for f in flags
+    )
+    assert not any(
+        f.code == "bank_running_balance_mismatch"
+        for f in flags
+    )
+    assert decide_status(flags) == "needs_review"
+
+def test_bank_missing_running_balance_uses_calculated_balance():
+    bank = make_bank_context().bank_statement.copy()
+    bank["opening_balance"] = 10000
+    bank["closing_balance"] = 8500
+    bank["transactions"] = [
+        {
+            "transaction_date": "05/11/2026",
+            "description": "First debit",
+            "debit": 1000,
+            "credit": None,
+            "balance": None,
+        },
+        {
+            "transaction_date": "10/11/2026",
+            "description": "Second debit",
+            "debit": 500,
+            "credit": None,
+            "balance": 8500,
+        },
+    ]
+
+    flags = validate(
+        {"doc_date": "2026-11-30"},
+        make_bank_context(bank_statement=bank),
+    )
+
+    assert not any(
+        f.code == "bank_running_balance_mismatch"
+        for f in flags
+    )
+
+    assert not any(
+        f.code == "bank_closing_balance_mismatch"
+        for f in flags
+    )    
