@@ -109,6 +109,7 @@ export default function DashboardPage() {
     isError: statsError,
     error: statsErrorMessage,
     refetch: refetchStats,
+    isFetching: statsFetching
   } = useQuery<DashboardStats>({
     queryKey: ["dashboard-stats"],
     queryFn: () => apiFetch<DashboardStats>("/api/dashboard/stats"),
@@ -119,12 +120,13 @@ export default function DashboardPage() {
     data: health,
     isError: healthError,
     isLoading: healthLoading,
+    refetch: refetchHealth,
+    isFetching: healthFetching,
   } = useQuery<HealthResponse>({
     queryKey: ["health"],
     queryFn: () => apiFetch<HealthResponse>("/api/health"),
     refetchInterval: 5000,
   });
-
   return (
     <div className="min-h-full space-y-8 pb-8">
       {/* Page heading */}
@@ -146,10 +148,10 @@ export default function DashboardPage() {
           <div className="flex items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2 text-sm shadow-sm">
             <span
               className={`h-2.5 w-2.5 rounded-full ${healthLoading
-                  ? "animate-pulse bg-amber-400"
-                  : healthError
-                    ? "bg-rose-500"
-                    : "bg-emerald-500"
+                ? "animate-pulse bg-amber-400"
+                : healthError
+                  ? "bg-rose-500"
+                  : "bg-emerald-500"
                 }`}
             />
             <span className="font-medium text-slate-700">
@@ -162,14 +164,27 @@ export default function DashboardPage() {
           </div>
 
           <button
-            onClick={() => refetchStats()}
-            className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50"
+            type="button"
+            onClick={() => {
+              void Promise.all([
+                refetchStats(),
+                refetchHealth(),
+              ]);
+            }}
+            disabled={statsFetching || healthFetching}
+            className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60"
           >
-            <RefreshCw className="h-4 w-4" />
-            Refresh
+            <RefreshCw
+              className={`h-4 w-4 ${statsFetching || healthFetching ? "animate-spin" : ""
+                }`}
+            />
+            {statsFetching || healthFetching ? "Refreshing..." : "Refresh"}
+
           </button>
         </div>
       </div>
+
+      {/* Welcome banner */}
 
       {/* Welcome banner */}
       <section className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-indigo-700 via-violet-700 to-purple-600 p-6 text-white shadow-lg shadow-indigo-200 sm:p-8">
@@ -258,8 +273,8 @@ export default function DashboardPage() {
                 >
                   <Icon
                     className={`h-6 w-6 ${card.key === "processing" && value > 0
-                        ? "animate-spin"
-                        : ""
+                      ? "animate-spin"
+                      : ""
                       }`}
                   />
                 </div>
@@ -392,10 +407,10 @@ export default function DashboardPage() {
           <div className="flex items-center gap-3">
             <span
               className={`h-2.5 w-2.5 rounded-full ${healthLoading
-                  ? "animate-pulse bg-amber-400"
-                  : healthError
-                    ? "bg-rose-500"
-                    : "bg-emerald-500"
+                ? "animate-pulse bg-amber-400"
+                : healthError
+                  ? "bg-rose-500"
+                  : "bg-emerald-500"
                 }`}
             />
             <span className="text-sm font-semibold text-slate-700">
@@ -405,10 +420,10 @@ export default function DashboardPage() {
 
           <span
             className={`text-sm font-semibold ${healthLoading
-                ? "text-amber-600"
-                : healthError
-                  ? "text-rose-600"
-                  : "text-emerald-600"
+              ? "text-amber-600"
+              : healthError
+                ? "text-rose-600"
+                : "text-emerald-600"
               }`}
           >
             {healthLoading

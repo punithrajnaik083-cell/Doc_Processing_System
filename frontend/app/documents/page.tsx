@@ -35,7 +35,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, getAccessToken } from "@/lib/api";
 
 interface DocumentSummary {
   id: string;
@@ -72,6 +72,71 @@ export default function DocumentsPage() {
     });
 
   const documents = data?.items ?? [];
+  const [exporting, setExporting] = React.useState<"csv" | "excel" | null>(null);
+
+  const handleExport = async (format: "csv" | "excel") => {
+    try {
+      setExporting(format);
+
+      const token = getAccessToken();
+
+      if (!token) {
+        throw new Error("Please log in again to export documents.");
+      }
+
+      const API_BASE_URL =
+        process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+
+      const response = await fetch(
+        `${API_BASE_URL}/api/export/${format}`,
+        {
+          method: "GET",
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+        }
+      );
+
+      if (!response.ok) {
+        let message = `Export failed (${response.status})`;
+
+        try {
+          const errorData = await response.json();
+          if (typeof errorData?.detail === "string") {
+            message = errorData.detail;
+          }
+        } catch {
+          // Keep the default error message.
+        }
+
+        throw new Error(message);
+      }
+
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+
+      link.href = url;
+      link.download =
+        format === "csv"
+          ? "qlamai_documents.csv"
+          : "qlamai_documents.xlsx";
+
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (error) {
+      alert(
+        error instanceof Error
+          ? error.message
+          : "Unable to export documents."
+      );
+    } finally {
+      setExporting(null);
+    }
+  };
 
   const counts = {
     total: data?.total ?? 0,
@@ -175,45 +240,51 @@ export default function DocumentsPage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <Button asChild variant="outline" size="sm" className="bg-white">
-            <a href={`${process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"}/api/export/csv`}>
-              <Download className="mr-2 h-4 w-4" />
-              Export CSV
-            </a>
-          </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          className="bg-white"
+          onClick={() => handleExport("csv")}
+          disabled={exporting !== null}
+        >
+          <Download className="mr-2 h-4 w-4" />
+          {exporting === "csv" ? "Exporting..." : "Export CSV"}
+        </Button>
 
-          <Button asChild variant="outline" size="sm" className="bg-white">
-            <a href={`${process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000"}/api/export/excel`}>
-              <Download className="mr-2 h-4 w-4" />
-              Export Excel
-            </a>
-          </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          className="bg-white"
+          onClick={() => handleExport("excel")}
+          disabled={exporting !== null}
+        >
+          <Download className="mr-2 h-4 w-4" />
+          {exporting === "excel" ? "Exporting..." : "Export Excel"}
+        </Button>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => refetch()}
+          disabled={isFetching}
+          className="bg-white"
+          aria-label="Refresh documents"
+        >
+          <RefreshCw className={`mr-2 h-4 w-4 ${isFetching ? "animate-spin" : ""}`} />
+          Refresh
+        </Button>
 
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => refetch()}
-            disabled={isFetching}
-            className="bg-white"
-            aria-label="Refresh documents"
-          >
-            <RefreshCw className={`mr-2 h-4 w-4 ${isFetching ? "animate-spin" : ""}`} />
-            Refresh
-          </Button>
-
-          <Button
-            asChild
-            size="sm"
-            className="bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-md shadow-indigo-200 hover:from-indigo-700 hover:to-violet-700"
-          >
-            <Link href="/upload">
-              <Upload className="mr-2 h-4 w-4" />
-              Upload Files
-            </Link>
-          </Button>
-        </div>
+        <Button
+          asChild
+          size="sm"
+          className="bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-md shadow-indigo-200 hover:from-indigo-700 hover:to-violet-700"
+        >
+          <Link href="/upload">
+            <Upload className="mr-2 h-4 w-4" />
+            Upload Files
+          </Link>
+        </Button>
       </div>
+
 
       {/* Statistics */}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
@@ -416,6 +487,6 @@ export default function DocumentsPage() {
           )}
         </CardContent>
       </Card>
-    </div>
+    </div >
   );
 }
