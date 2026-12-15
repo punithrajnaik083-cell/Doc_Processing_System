@@ -86,6 +86,7 @@ def export_csv(
     )
 
 
+
 @router.get("/excel")
 def export_excel(
     db: Session = Depends(get_db),
@@ -94,9 +95,7 @@ def export_excel(
     import pandas as pd
 
     rows = get_export_data(db, current_user.id)
-    
 
-    rows = get_export_data(db)
     df = pd.DataFrame(rows)
 
     output = io.BytesIO()
@@ -106,5 +105,7 @@ def export_excel(
     return StreamingResponse(
         output,
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        headers={"Content-Disposition": "attachment; filename=documents_export.xlsx"},
+        headers={
+            "Content-Disposition": "attachment; filename=documents_export.xlsx"
+        },
     )
