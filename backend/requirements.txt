@@ -21,3 +21,5 @@ pwdlib[argon2]
 PyJWT==2.15.1
 slowapi==0.1.10
 firebase-admin
+
+pandas==3.1.1
