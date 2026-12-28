@@ -1,68 +1,29 @@
-@tailwind base;
+﻿@tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
   :root {
-    --background: 220 33% 98%;
+    --background: 220 20% 98%;
     --foreground: 222 47% 11%;
-
     --card: 0 0% 100%;
     --card-foreground: 222 47% 11%;
-
     --popover: 0 0% 100%;
     --popover-foreground: 222 47% 11%;
-
-    --primary: 249 83% 59%;
+    --primary: 214 88% 52%;
     --primary-foreground: 0 0% 100%;
-
-    --secondary: 250 50% 96%;
-    --secondary-foreground: 249 47% 30%;
-
-    --muted: 220 20% 95%;
+    --secondary: 214 35% 96%;
+    --secondary-foreground: 222 47% 20%;
+    --muted: 220 17% 95%;
     --muted-foreground: 220 10% 45%;
-
-    --accent: 245 80% 96%;
-    --accent-foreground: 249 65% 40%;
-
-    --destructive: 0 75% 55%;
+    --accent: 214 80% 96%;
+    --accent-foreground: 214 80% 35%;
+    --destructive: 0 72% 51%;
     --destructive-foreground: 0 0% 100%;
-
-    --border: 220 20% 90%;
-    --input: 220 20% 90%;
-    --ring: 249 83% 59%;
-
-    --radius: 0.85rem;
-  }
-
-  .dark {
-    --background: 230 25% 9%;
-    --foreground: 210 40% 98%;
-
-    --card: 230 25% 12%;
-    --card-foreground: 210 40% 98%;
-
-    --popover: 230 25% 12%;
-    --popover-foreground: 210 40% 98%;
-
-    --primary: 250 90% 70%;
-    --primary-foreground: 230 25% 9%;
-
-    --secondary: 230 20% 18%;
-    --secondary-foreground: 210 40% 96%;
-
-    --muted: 230 20% 18%;
-    --muted-foreground: 215 15% 68%;
-
-    --accent: 245 35% 20%;
-    --accent-foreground: 250 90% 80%;
-
-    --destructive: 0 60% 40%;
-    --destructive-foreground: 210 40% 98%;
-
-    --border: 230 18% 23%;
-    --input: 230 18% 23%;
-    --ring: 250 90% 70%;
+    --border: 220 16% 90%;
+    --input: 220 16% 88%;
+    --ring: 214 88% 52%;
+    --radius: 0.8rem;
   }
 
   * {
@@ -75,13 +36,14 @@
 
   body {
     @apply bg-background text-foreground antialiased;
+    font-family: Arial, Helvetica, sans-serif;
     font-feature-settings: "rlig" 1, "calt" 1;
     min-height: 100vh;
   }
 
   ::selection {
-    background: rgb(99 102 241 / 20%);
-    color: rgb(67 56 202);
+    background: rgb(37 99 235 / 18%);
+    color: rgb(30 64 175);
   }
 
   :focus-visible {
@@ -92,18 +54,44 @@
 
 @layer components {
   .glass-card {
-    @apply border border-white/60 bg-white/80 shadow-lg shadow-indigo-100/30 backdrop-blur-xl;
+    @apply border border-white/70 bg-white shadow-sm;
   }
 
   .gradient-text {
-    @apply bg-gradient-to-r from-indigo-600 via-violet-600 to-purple-600 bg-clip-text text-transparent;
+    @apply bg-gradient-to-r from-blue-600 to-cyan-500 bg-clip-text text-transparent;
+  }
+
+  .page-heading {
+    @apply text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl;
+  }
+
+  .page-description {
+    @apply mt-1 text-sm leading-6 text-slate-500;
+  }
+
+  .surface-card {
+    @apply rounded-2xl border border-slate-200/80 bg-white shadow-sm;
+  }
+
+  .section-label {
+    @apply text-xs font-semibold uppercase tracking-wider text-slate-500;
   }
 }
 
-/* Custom scrollbar */
+@layer utilities {
+  .text-balance {
+    text-wrap: balance;
+  }
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #cbd5e1 transparent;
+}
+
 ::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
 }
 
 ::-webkit-scrollbar-track {
@@ -111,27 +99,25 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #c7c9d8;
+  background: #cbd5e1;
   border-radius: 999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #9295ad;
+  background: #94a3b8;
 }
 
-/* Smooth transitions for interactive elements */
 button,
 a,
 input,
 select,
 textarea {
   transition-property: color, background-color, border-color, box-shadow, transform;
-  transition-duration: 180ms;
+  transition-duration: 160ms;
   transition-timing-function: ease;
 }
 
 @media (prefers-reduced-motion: reduce) {
-
   *,
   *::before,
   *::after {

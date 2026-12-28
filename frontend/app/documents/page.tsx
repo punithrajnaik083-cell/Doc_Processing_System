@@ -1,5 +1,4 @@
-
-"use client";
+﻿"use client";
 
 import React from "react";
 import Link from "next/link";
@@ -16,6 +15,7 @@ import {
   XCircle,
   ArrowUpRight,
   Search,
+  Filter,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -57,22 +57,56 @@ interface DocumentListResponse {
   total: number;
 }
 
+type StatusFilter = "all" | DocumentSummary["status"];
+
 export default function DocumentsPage() {
-  const { data, isLoading, isError, error, refetch, isFetching } =
-    useQuery<DocumentListResponse>({
-      queryKey: ["documents"],
-      queryFn: () => apiFetch<DocumentListResponse>("/api/documents?limit=50&offset=0"),
-      refetchInterval: (query) => {
-        const docs = query.state.data?.items;
-        const hasActive = docs?.some(
-          (d) => d.status === "queued" || d.status === "processing"
-        );
-        return hasActive ? 3000 : 30000;
-      },
-    });
+  const {
+    data,
+    isLoading,
+    isError,
+    error,
+    refetch,
+    isFetching,
+  } = useQuery<DocumentListResponse>({
+    queryKey: ["documents"],
+    queryFn: () =>
+      apiFetch<DocumentListResponse>("/api/documents?limit=50&offset=0"),
+    refetchInterval: (query) => {
+      const docs = query.state.data?.items;
+      const hasActive = docs?.some(
+        (d) => d.status === "queued" || d.status === "processing"
+      );
+      return hasActive ? 3000 : 30000;
+    },
+  });
 
   const documents = data?.items ?? [];
+
   const [exporting, setExporting] = React.useState<"csv" | "excel" | null>(null);
+  const [search, setSearch] = React.useState("");
+  const [statusFilter, setStatusFilter] = React.useState<StatusFilter>("all");
+
+  const filteredDocuments = React.useMemo(() => {
+    const term = search.trim().toLowerCase();
+
+    return documents.filter((doc) => {
+      const matchesStatus =
+        statusFilter === "all" || doc.status === statusFilter;
+
+      const searchableText = [
+        doc.filename,
+        doc.vendor_name,
+        doc.doc_no,
+        doc.doc_type,
+        doc.failure_reason,
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+
+      return matchesStatus && (!term || searchableText.includes(term));
+    });
+  }, [documents, search, statusFilter]);
 
   const handleExport = async (format: "csv" | "excel") => {
     try {
@@ -148,7 +182,10 @@ export default function DocumentsPage() {
     failed: documents.filter((d) => d.status === "failed").length,
   };
 
-  const getStatusBadge = (status: string, failureReason?: string | null) => {
+  const getStatusBadge = (
+    status: string,
+    failureReason?: string | null
+  ) => {
     switch (status) {
       case "queued":
         return (
@@ -157,6 +194,7 @@ export default function DocumentsPage() {
             Queued
           </Badge>
         );
+
       case "processing":
         return (
           <Badge className="border border-violet-200 bg-violet-50 text-violet-700 hover:bg-violet-100">
@@ -164,6 +202,7 @@ export default function DocumentsPage() {
             Processing
           </Badge>
         );
+
       case "valid":
         return (
           <Badge className="border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100">
@@ -171,6 +210,7 @@ export default function DocumentsPage() {
             Valid
           </Badge>
         );
+
       case "needs_review":
         return (
           <Badge className="border border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100">
@@ -178,6 +218,7 @@ export default function DocumentsPage() {
             Needs review
           </Badge>
         );
+
       case "failed":
         return (
           <Badge
@@ -189,6 +230,7 @@ export default function DocumentsPage() {
             Failed
           </Badge>
         );
+
       default:
         return <Badge variant="secondary">{status}</Badge>;
     }
@@ -197,6 +239,9 @@ export default function DocumentsPage() {
   const formatDate = (isoString: string) => {
     try {
       const d = new Date(isoString);
+
+      if (Number.isNaN(d.getTime())) return isoString;
+
       return d.toLocaleString("en-IN", {
         day: "2-digit",
         month: "short",
@@ -222,164 +267,267 @@ export default function DocumentsPage() {
   };
 
   return (
-    <div className="space-y-8">
+    <div className="mx-auto max-w-[1600px] space-y-7">
       {/* Page heading */}
-      <div className="flex flex-col gap-5 xl:flex-row xl:items-center xl:justify-between">
+      <div className="flex flex-col justify-between gap-5 lg:flex-row lg:items-end">
         <div>
-          <div className="mb-2 flex items-center gap-2 text-sm font-medium text-indigo-600">
-            <FileText className="h-4 w-4" />
-            Document Management
+          <div className="mb-3 inline-flex items-center gap-2 rounded-full border border-blue-100 bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">
+            <FileText className="h-3.5 w-3.5" />
+            DOCUMENT MANAGEMENT
           </div>
 
           <h1 className="text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
             All Documents
           </h1>
 
-          <p className="mt-2 text-sm text-slate-500 sm:text-base">
-            Manage, monitor, and review your processed business documents.
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-500">
+            Manage, monitor, and review your processed business documents
+            from one place.
           </p>
         </div>
 
-        <Button
-          variant="outline"
-          size="sm"
-          className="bg-white"
-          onClick={() => handleExport("csv")}
-          disabled={exporting !== null}
-        >
-          <Download className="mr-2 h-4 w-4" />
-          {exporting === "csv" ? "Exporting..." : "Export CSV"}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            className="border-slate-200 bg-white"
+            onClick={() => handleExport("csv")}
+            disabled={exporting !== null}
+          >
+            <Download className="mr-2 h-4 w-4" />
+            {exporting === "csv" ? "Exporting..." : "CSV"}
+          </Button>
 
-        <Button
-          variant="outline"
-          size="sm"
-          className="bg-white"
-          onClick={() => handleExport("excel")}
-          disabled={exporting !== null}
-        >
-          <Download className="mr-2 h-4 w-4" />
-          {exporting === "excel" ? "Exporting..." : "Export Excel"}
-        </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => refetch()}
-          disabled={isFetching}
-          className="bg-white"
-          aria-label="Refresh documents"
-        >
-          <RefreshCw className={`mr-2 h-4 w-4 ${isFetching ? "animate-spin" : ""}`} />
-          Refresh
-        </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            className="border-slate-200 bg-white"
+            onClick={() => handleExport("excel")}
+            disabled={exporting !== null}
+          >
+            <Download className="mr-2 h-4 w-4" />
+            {exporting === "excel" ? "Exporting..." : "Excel"}
+          </Button>
 
-        <Button
-          asChild
-          size="sm"
-          className="bg-gradient-to-r from-indigo-600 to-violet-600 text-white shadow-md shadow-indigo-200 hover:from-indigo-700 hover:to-violet-700"
-        >
-          <Link href="/upload">
-            <Upload className="mr-2 h-4 w-4" />
-            Upload Files
-          </Link>
-        </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => refetch()}
+            disabled={isFetching}
+            className="border-slate-200 bg-white"
+          >
+            <RefreshCw
+              className={`mr-2 h-4 w-4 ${isFetching ? "animate-spin" : ""}`}
+            />
+            Refresh
+          </Button>
+
+          <Button
+            asChild
+            size="sm"
+            className="bg-blue-600 text-white shadow-sm hover:bg-blue-700"
+          >
+            <Link href="/upload">
+              <Upload className="mr-2 h-4 w-4" />
+              Upload Files
+            </Link>
+          </Button>
+        </div>
       </div>
-
 
       {/* Statistics */}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
-        <Card className="overflow-hidden border-0 bg-gradient-to-br from-indigo-500 to-violet-600 text-white shadow-lg shadow-indigo-200/50">
+        <Card className="overflow-hidden border-0 bg-[#14213d] text-white shadow-md">
           <CardContent className="flex items-center justify-between p-5">
             <div>
-              <p className="text-sm font-medium text-indigo-100">Total Documents</p>
-              <p className="mt-2 text-3xl font-bold">{counts.total}</p>
-              <p className="mt-1 text-xs text-indigo-100">Uploaded documents</p>
+              <p className="text-sm font-medium text-slate-300">
+                Total Documents
+              </p>
+              <p className="mt-2 text-3xl font-bold tabular-nums">
+                {counts.total}
+              </p>
+              <p className="mt-1 text-xs text-slate-400">
+                Uploaded documents
+              </p>
             </div>
-            <div className="rounded-2xl bg-white/15 p-3">
-              <FileText className="h-7 w-7" />
+            <div className="rounded-xl bg-white/10 p-3">
+              <FileText className="h-6 w-6 text-blue-300" />
             </div>
           </CardContent>
         </Card>
 
-        <Card className="border-emerald-100 bg-gradient-to-br from-white to-emerald-50 shadow-sm">
+        <Card className="border-slate-200 shadow-sm">
           <CardContent className="flex items-center justify-between p-5">
             <div>
-              <p className="text-sm font-medium text-emerald-700">Valid</p>
-              <p className="mt-2 text-3xl font-bold text-slate-900">{counts.valid}</p>
-              <p className="mt-1 text-xs text-slate-500">Successfully processed</p>
+              <p className="text-sm font-medium text-slate-500">Valid</p>
+              <p className="mt-2 text-3xl font-bold text-slate-900 tabular-nums">
+                {counts.valid}
+              </p>
+              <p className="mt-1 text-xs text-slate-400">
+                Successfully processed
+              </p>
             </div>
-            <div className="rounded-2xl bg-emerald-100 p-3 text-emerald-600">
-              <CheckCircle2 className="h-7 w-7" />
+            <div className="rounded-xl bg-emerald-50 p-3 text-emerald-600">
+              <CheckCircle2 className="h-6 w-6" />
             </div>
           </CardContent>
         </Card>
 
-        <Card className="border-blue-100 bg-gradient-to-br from-white to-blue-50 shadow-sm">
+        <Card className="border-slate-200 shadow-sm">
           <CardContent className="flex items-center justify-between p-5">
             <div>
-              <p className="text-sm font-medium text-blue-700">In Progress</p>
-              <p className="mt-2 text-3xl font-bold text-slate-900">{counts.processing}</p>
-              <p className="mt-1 text-xs text-slate-500">Queued or processing</p>
+              <p className="text-sm font-medium text-slate-500">In Progress</p>
+              <p className="mt-2 text-3xl font-bold text-slate-900 tabular-nums">
+                {counts.processing}
+              </p>
+              <p className="mt-1 text-xs text-slate-400">
+                Queued or processing
+              </p>
             </div>
-            <div className="rounded-2xl bg-blue-100 p-3 text-blue-600">
-              <Clock3 className="h-7 w-7" />
+            <div className="rounded-xl bg-blue-50 p-3 text-blue-600">
+              <Clock3 className="h-6 w-6" />
             </div>
           </CardContent>
         </Card>
 
-        <Card className="border-amber-100 bg-gradient-to-br from-white to-amber-50 shadow-sm">
+        <Card className="border-slate-200 shadow-sm">
           <CardContent className="flex items-center justify-between p-5">
             <div>
-              <p className="text-sm font-medium text-amber-700">Needs Review</p>
-              <p className="mt-2 text-3xl font-bold text-slate-900">{counts.review}</p>
-              <p className="mt-1 text-xs text-slate-500">Requires attention</p>
+              <p className="text-sm font-medium text-slate-500">
+                Needs Review
+              </p>
+              <p className="mt-2 text-3xl font-bold text-slate-900 tabular-nums">
+                {counts.review}
+              </p>
+              <p className="mt-1 text-xs text-slate-400">
+                Requires attention
+              </p>
             </div>
-            <div className="rounded-2xl bg-amber-100 p-3 text-amber-600">
-              <AlertTriangle className="h-7 w-7" />
+            <div className="rounded-xl bg-amber-50 p-3 text-amber-600">
+              <AlertTriangle className="h-6 w-6" />
             </div>
           </CardContent>
         </Card>
 
-        <Card className="border-rose-100 bg-gradient-to-br from-white to-rose-50 shadow-sm">
+        <Card className="border-slate-200 shadow-sm">
           <CardContent className="flex items-center justify-between p-5">
             <div>
-              <p className="text-sm font-medium text-rose-700">Failed</p>
-              <p className="mt-2 text-3xl font-bold text-slate-900">{counts.failed}</p>
-              <p className="mt-1 text-xs text-slate-500">Processing failures</p>
+              <p className="text-sm font-medium text-slate-500">Failed</p>
+              <p className="mt-2 text-3xl font-bold text-slate-900 tabular-nums">
+                {counts.failed}
+              </p>
+              <p className="mt-1 text-xs text-slate-400">
+                Processing failures
+              </p>
             </div>
-            <div className="rounded-2xl bg-rose-100 p-3 text-rose-600">
-              <XCircle className="h-7 w-7" />
+            <div className="rounded-xl bg-rose-50 p-3 text-rose-600">
+              <XCircle className="h-6 w-6" />
             </div>
           </CardContent>
         </Card>
       </div>
 
-      {/* Documents table */}
+      {/* Document library */}
       <Card className="overflow-hidden border-slate-200 shadow-sm">
-        <CardHeader className="border-b border-slate-100 bg-white px-6 py-5">
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <CardHeader className="border-b border-slate-100 bg-white px-5 py-5 sm:px-6">
+          <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
             <div>
               <CardTitle className="text-lg font-bold text-slate-900">
                 Document Library
               </CardTitle>
               <CardDescription className="mt-1">
-                {data?.total ?? 0} documents · Automatically refreshes while processing.
+                Browse and manage your uploaded business documents.
               </CardDescription>
             </div>
 
             <div className="flex items-center gap-2 text-xs text-slate-500">
-              <span className={`h-2 w-2 rounded-full ${isFetching ? "animate-pulse bg-indigo-500" : "bg-emerald-500"}`} />
-              {isFetching ? "Updating..." : "Live updates enabled"}
+              <span
+                className={`h-2 w-2 rounded-full ${
+                  isFetching
+                    ? "animate-pulse bg-blue-500"
+                    : "bg-emerald-500"
+                }`}
+              />
+              {isFetching ? "Updating documents..." : "Live updates enabled"}
             </div>
+          </div>
+
+          {/* Search and filters */}
+          <div className="mt-5 flex flex-col gap-3 md:flex-row">
+            <div className="relative flex-1">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <input
+                type="search"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Search filename, vendor, document number..."
+                aria-label="Search documents"
+                className="h-10 w-full rounded-lg border border-slate-200 bg-slate-50 pl-10 pr-4 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-blue-400 focus:bg-white focus:ring-2 focus:ring-blue-100"
+              />
+            </div>
+
+            <div className="relative md:w-56">
+              <Filter className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <select
+                value={statusFilter}
+                onChange={(event) =>
+                  setStatusFilter(event.target.value as StatusFilter)
+                }
+                aria-label="Filter documents by status"
+                className="h-10 w-full appearance-none rounded-lg border border-slate-200 bg-slate-50 pl-10 pr-4 text-sm text-slate-700 outline-none focus:border-blue-400 focus:bg-white focus:ring-2 focus:ring-blue-100"
+              >
+                <option value="all">All statuses</option>
+                <option value="queued">Queued</option>
+                <option value="processing">Processing</option>
+                <option value="valid">Valid</option>
+                <option value="needs_review">Needs review</option>
+                <option value="failed">Failed</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+            <span>
+              Showing{" "}
+              <strong className="font-semibold text-slate-700">
+                {filteredDocuments.length}
+              </strong>{" "}
+              of {documents.length} loaded documents
+              {data?.total && data.total > documents.length
+                ? ` (${data.total} total)`
+                : ""}
+            </span>
+
+            {(search || statusFilter !== "all") && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSearch("");
+                  setStatusFilter("all");
+                }}
+                className="font-semibold text-blue-600 hover:text-blue-700"
+              >
+                Clear filters
+              </button>
+            )}
           </div>
         </CardHeader>
 
         <CardContent className="p-0">
           {isLoading ? (
-            <div className="space-y-3 p-6" role="status" aria-label="Loading documents">
-              <p className="text-sm text-slate-500">Loading your documents...</p>
+            <div
+              className="space-y-3 p-6"
+              role="status"
+              aria-label="Loading documents"
+            >
+              <p className="text-sm text-slate-500">
+                Loading your documents...
+              </p>
               {Array.from({ length: 5 }).map((_, i) => (
-                <div key={i} className="flex animate-pulse items-center gap-4 rounded-xl border border-slate-100 p-4">
+                <div
+                  key={i}
+                  className="flex animate-pulse items-center gap-4 rounded-xl border border-slate-100 p-4"
+                >
                   <div className="h-10 w-10 shrink-0 rounded-xl bg-slate-200" />
                   <div className="flex-1 space-y-2">
                     <div className="h-4 w-3/4 rounded bg-slate-200" />
@@ -388,16 +536,21 @@ export default function DocumentsPage() {
                   <div className="hidden h-6 w-20 rounded-full bg-slate-200 sm:block" />
                 </div>
               ))}
-              <span className="sr-only">Please wait while documents load.</span>
+              <span className="sr-only">
+                Please wait while documents load.
+              </span>
             </div>
           ) : isError ? (
             <div className="flex flex-col items-center gap-3 px-6 py-16 text-center">
               <div className="rounded-2xl bg-rose-50 p-4 text-rose-600">
                 <AlertCircle className="h-8 w-8" />
               </div>
-              <p className="font-semibold text-slate-900">Failed to load documents</p>
+              <p className="font-semibold text-slate-900">
+                Failed to load documents
+              </p>
               <p className="max-w-md text-sm text-slate-500">
-                {(error as Error)?.message || "Ensure your FastAPI backend is running on port 8000."}
+                {(error as Error)?.message ||
+                  "Ensure your FastAPI backend is running on port 8000."}
               </p>
               <Button variant="outline" size="sm" onClick={() => refetch()}>
                 Try Again
@@ -405,18 +558,43 @@ export default function DocumentsPage() {
             </div>
           ) : !documents.length ? (
             <div className="flex flex-col items-center px-6 py-16 text-center">
-              <div className="mb-4 rounded-2xl bg-indigo-50 p-5 text-indigo-600">
+              <div className="mb-4 rounded-2xl bg-blue-50 p-5 text-blue-600">
                 <FileText className="h-10 w-10" />
               </div>
-              <p className="font-semibold text-slate-900">No documents yet</p>
-              <p className="mt-1 mb-5 text-sm text-slate-500">
+              <p className="font-semibold text-slate-900">
+                No documents yet
+              </p>
+              <p className="mb-5 mt-1 text-sm text-slate-500">
                 Upload your first business document to start processing.
               </p>
-              <Button asChild className="bg-indigo-600 hover:bg-indigo-700">
+              <Button asChild className="bg-blue-600 hover:bg-blue-700">
                 <Link href="/upload">
                   <Upload className="mr-2 h-4 w-4" />
                   Upload your first document
                 </Link>
+              </Button>
+            </div>
+          ) : !filteredDocuments.length ? (
+            <div className="flex flex-col items-center px-6 py-16 text-center">
+              <div className="mb-4 rounded-2xl bg-slate-100 p-4 text-slate-500">
+                <Search className="h-8 w-8" />
+              </div>
+              <p className="font-semibold text-slate-900">
+                No matching documents
+              </p>
+              <p className="mt-1 text-sm text-slate-500">
+                Try another search term or change the status filter.
+              </p>
+              <Button
+                variant="outline"
+                size="sm"
+                className="mt-4"
+                onClick={() => {
+                  setSearch("");
+                  setStatusFilter("all");
+                }}
+              >
+                Clear filters
               </Button>
             </div>
           ) : (
@@ -424,28 +602,46 @@ export default function DocumentsPage() {
               <Table>
                 <TableHeader>
                   <TableRow className="border-slate-100 bg-slate-50/80 hover:bg-slate-50/80">
-                    <TableHead className="px-6 py-4 font-semibold text-slate-600">File Name</TableHead>
-                    <TableHead className="font-semibold text-slate-600">Status</TableHead>
-                    <TableHead className="font-semibold text-slate-600">Vendor</TableHead>
-                    <TableHead className="font-semibold text-slate-600">Document No.</TableHead>
-                    <TableHead className="text-right font-semibold text-slate-600">Total</TableHead>
-                    <TableHead className="font-semibold text-slate-600">Reason / Notes</TableHead>
-                    <TableHead className="whitespace-nowrap text-right font-semibold text-slate-600">Created Time</TableHead>
+                    <TableHead className="whitespace-nowrap px-6 py-4 font-semibold text-slate-600">
+                      File Name
+                    </TableHead>
+                    <TableHead className="whitespace-nowrap font-semibold text-slate-600">
+                      Status
+                    </TableHead>
+                    <TableHead className="whitespace-nowrap font-semibold text-slate-600">
+                      Vendor
+                    </TableHead>
+                    <TableHead className="whitespace-nowrap font-semibold text-slate-600">
+                      Document No.
+                    </TableHead>
+                    <TableHead className="whitespace-nowrap text-right font-semibold text-slate-600">
+                      Total
+                    </TableHead>
+                    <TableHead className="whitespace-nowrap font-semibold text-slate-600">
+                      Reason / Notes
+                    </TableHead>
+                    <TableHead className="whitespace-nowrap px-6 text-right font-semibold text-slate-600">
+                      Created Time
+                    </TableHead>
                   </TableRow>
                 </TableHeader>
 
                 <TableBody>
-                  {documents.map((doc) => (
-                    <TableRow key={doc.id} className="border-slate-100 transition-colors hover:bg-indigo-50/40">
+                  {filteredDocuments.map((doc) => (
+                    <TableRow
+                      key={doc.id}
+                      className="border-slate-100 transition-colors hover:bg-blue-50/40"
+                    >
                       <TableCell className="px-6 py-4">
-                        <div className="flex min-w-[190px] items-center gap-3">
-                          <div className="rounded-xl bg-indigo-50 p-2 text-indigo-600">
+                        <div className="flex min-w-[210px] items-center gap-3">
+                          <div className="rounded-xl bg-blue-50 p-2.5 text-blue-600">
                             <FileText className="h-4 w-4" />
                           </div>
+
                           <div className="min-w-0">
                             <Link
                               href={`/documents/${doc.id}`}
-                              className="block max-w-xs truncate font-semibold text-slate-800 transition-colors hover:text-indigo-600"
+                              className="block max-w-xs truncate font-semibold text-slate-800 hover:text-blue-600"
                               title={doc.filename}
                             >
                               {doc.filename}
@@ -454,17 +650,20 @@ export default function DocumentsPage() {
                               {doc.doc_type || "Business document"}
                             </p>
                           </div>
+
                           <ArrowUpRight className="h-4 w-4 shrink-0 text-slate-300" />
                         </div>
                       </TableCell>
 
-                      <TableCell>{getStatusBadge(doc.status, doc.failure_reason)}</TableCell>
+                      <TableCell>
+                        {getStatusBadge(doc.status, doc.failure_reason)}
+                      </TableCell>
 
                       <TableCell className="max-w-[180px] truncate text-sm text-slate-600">
                         {doc.vendor_name || "—"}
                       </TableCell>
 
-                      <TableCell className="text-sm text-slate-600">
+                      <TableCell className="whitespace-nowrap text-sm text-slate-600">
                         {doc.doc_no || "—"}
                       </TableCell>
 
@@ -472,7 +671,10 @@ export default function DocumentsPage() {
                         {formatAmount(doc.total)}
                       </TableCell>
 
-                      <TableCell className="max-w-[220px] truncate text-xs text-slate-500" title={doc.failure_reason || ""}>
+                      <TableCell
+                        className="max-w-[220px] truncate text-xs text-slate-500"
+                        title={doc.failure_reason || ""}
+                      >
                         {doc.failure_reason || "—"}
                       </TableCell>
 
@@ -487,6 +689,6 @@ export default function DocumentsPage() {
           )}
         </CardContent>
       </Card>
-    </div >
+    </div>
   );
 }
