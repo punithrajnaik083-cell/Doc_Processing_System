@@ -23,3 +23,4 @@ slowapi==0.1.10
 firebase-admin
 
 pandas==3.1.1
+google-genai==3.12.0

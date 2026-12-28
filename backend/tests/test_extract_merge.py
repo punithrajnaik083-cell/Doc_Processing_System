@@ -39,7 +39,7 @@ def test_ai_wins_when_present():
         from_ocr=False,
     )
 
-    assert merged["engine"] == "claude+rules"
+    assert merged["engine"] == "gemini+rules"
     assert merged["fields"]["doc_no"] == "AI-999"
     assert merged["sources"]["doc_no"] == "ai"
     assert merged["fields"]["vendor_name"] == "AI Vendor Ltd"

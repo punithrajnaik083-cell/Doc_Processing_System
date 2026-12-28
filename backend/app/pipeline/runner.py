@@ -275,6 +275,12 @@ def merge_extractions(
             "transactions": [
                 transaction.model_dump()
                 for transaction in (ai_data.transactions or [])
+                if not (
+                    transaction.debit is None
+                    and transaction.credit is None
+                    and (transaction.description or "").strip().upper()
+                    in {"OPENING BALANCE", "CLOSING BALANCE"}
+                )
             ],
         }
 
@@ -288,7 +294,7 @@ def merge_extractions(
         else:
             rules_raw[k] = v
 
-    engine = "claude+rules" if ai_result else "rules"
+    engine = "gemini+rules" if ai_result else "rules"
 
     return {
         "doc_type": final_doc_type,
@@ -443,7 +449,7 @@ def process_document(document_id: UUID) -> None:
                     db,
                     doc.id,
                     "extract",
-                    f"Claude unavailable ({ai_error}); used the rules engine",
+                    f"Gemini unavailable ({ai_error}); used the rules engine",
                 )
 
         extract_duration_ms = int((time.perf_counter() - t0) * 1000)
@@ -575,7 +581,7 @@ def process_document(document_id: UUID) -> None:
         fields_found_count = len(sources)
         total_tokens = merged["ai_input_tokens"] + merged["ai_output_tokens"]
 
-        if merged["engine"] == "claude+rules":
+        if merged["engine"] == "gemini+rules":
             _create_event(
                 db,
                 doc.id,

@@ -1,13 +1,15 @@
-"""AI extraction module using Claude structured outputs."""
-import base64
+"""AI extraction module using Gemini structured outputs."""
+
 import io
 import time
 from dataclasses import dataclass
-from typing import Any, Literal, Optional
+from typing import Literal, Optional
 
-import anthropic
+from google import genai
+from google.genai import types
 from PIL import Image
 from pydantic import BaseModel
+
 from app.config import settings
 from app.pipeline.reader import ProcessingTimeoutError
 
@@ -129,31 +131,30 @@ OCR TEXT:
 \"\"\""""
 
 
-def _prepare_image_block(img: Image.Image) -> dict[str, Any]:
-    """Resizes image so longest side is at most 1568 px and returns base64 JPEG block."""
+def _prepare_image_block(img: Image.Image) -> types.Part:
+    """Resize image and convert it into a Gemini-compatible image part."""
+
     w, h = img.size
     longest = max(w, h)
     target = img
+
     if longest > 1568:
         scale = 1568.0 / longest
-        target = img.resize((int(w * scale), int(h * scale)), Image.Resampling.LANCZOS)
+        target = img.resize(
+            (int(w * scale), int(h * scale)),
+            Image.Resampling.LANCZOS,
+        )
 
     if target.mode != "RGB":
         target = target.convert("RGB")
 
     buf = io.BytesIO()
     target.save(buf, format="JPEG", quality=85)
-    b64_data = base64.b64encode(buf.getvalue()).decode("utf-8")
 
-    return {
-        "type": "image",
-        "source": {
-            "type": "base64",
-            "media_type": "image/jpeg",
-            "data": b64_data,
-        },
-    }
-
+    return types.Part.from_bytes(
+        data=buf.getvalue(),
+        mime_type="image/jpeg",
+    )
 
 def extract_with_ai(
     text: str,
@@ -161,58 +162,52 @@ def extract_with_ai(
     rules_type_guess: str,
     deadline: Optional[float] = None,
 ) -> AiResult:
-    """Extract fields using Claude structured outputs."""
-    if not settings.ANTHROPIC_API_KEY:
+    """Extract fields using Gemini structured outputs."""
+
+    if not settings.GEMINI_API_KEY:
         raise AiUnavailable("missing_api_key")
 
     try:
         if deadline is not None:
             remaining = deadline - time.monotonic()
+
             if remaining <= 0:
                 raise ProcessingTimeoutError(
                     "Processing took too long. Try a smaller or clearer file."
                 )
+
             timeout_seconds = min(60.0, remaining)
         else:
             timeout_seconds = 60.0
 
-        client = anthropic.Anthropic(
-            api_key=settings.ANTHROPIC_API_KEY,
-            max_retries=0,
-            timeout=timeout_seconds,
+        client = genai.Client(
+            api_key=settings.GEMINI_API_KEY,
+            http_options=types.HttpOptions(
+                timeout=int(timeout_seconds * 1000)
+            ),
         )
 
-        image_blocks = [_prepare_image_block(img) for img in images[:3]]
-
-        if deadline is not None:
-            remaining = deadline - time.monotonic()
-            if remaining <= 0:
-                raise ProcessingTimeoutError(
-                    "Processing took too long. Try a smaller or clearer file."
-                )
-            client = anthropic.Anthropic(
-                api_key=settings.ANTHROPIC_API_KEY,
-                max_retries=0,
-                timeout=min(60.0, remaining),
-            )
+        image_parts = [
+            _prepare_image_block(img)
+            for img in images[:3]
+        ]
 
         text_prompt = PROMPT_TEMPLATE.format(
             RULES_TYPE_GUESS=rules_type_guess or "Unknown",
             OCR_TEXT=(text or "")[:15000],
         )
 
-        messages = [
-            {
-                "role": "user",
-                "content": image_blocks + [{"type": "text", "text": text_prompt}],
-            }
-        ]
+        contents = image_parts + [text_prompt]
 
-        response = client.messages.parse(
-            model=settings.CLAUDE_MODEL,
-            max_tokens=4096,
-            messages=messages,
-            output_format=AiExtraction,
+        response = client.models.generate_content(
+            model=settings.GEMINI_MODEL,
+            contents=contents,
+            config=types.GenerateContentConfig(
+                response_mime_type="application/json",
+                response_schema=AiExtraction,
+                max_output_tokens=4096,
+                temperature=0,
+            ),
         )
 
         if deadline is not None and time.monotonic() >= deadline:
@@ -220,24 +215,38 @@ def extract_with_ai(
                 "Processing took too long. Try a smaller or clearer file."
             )
 
-        if response.stop_reason == "refusal":
-            raise AiUnavailable("refused")
+        parsed = response.parsed
 
-        input_tokens = response.usage.input_tokens if response.usage else 0
-        output_tokens = response.usage.output_tokens if response.usage else 0
+        # Fallback: validate the returned JSON ourselves.
+        if parsed is None and response.text:
+            parsed = AiExtraction.model_validate_json(response.text)
+
+        if parsed is None:
+            raise AiUnavailable("empty_response")
+
+        
+
+        usage = response.usage_metadata
+
+        input_tokens = (
+            usage.prompt_token_count if usage else 0
+        )
+        output_tokens = (
+            usage.candidates_token_count if usage else 0
+        )
 
         return AiResult(
-            data=response.parsed_output,
+            data=parsed,
             input_tokens=input_tokens,
             output_tokens=output_tokens,
-            model=settings.CLAUDE_MODEL,
+            model=settings.GEMINI_MODEL,
         )
 
     except ProcessingTimeoutError:
         raise
+
     except AiUnavailable:
         raise
-    except anthropic.APIError as e:
-        raise AiUnavailable(type(e).__name__) from e
+
     except Exception as e:
         raise AiUnavailable(type(e).__name__) from e
