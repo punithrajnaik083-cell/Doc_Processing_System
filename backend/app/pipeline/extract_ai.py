@@ -1,6 +1,7 @@
 """AI extraction module using Gemini structured outputs."""
 
 import io
+import logging
 import time
 from dataclasses import dataclass
 from typing import Literal, Optional
@@ -12,6 +13,8 @@ from pydantic import BaseModel
 
 from app.config import settings
 from app.pipeline.reader import ProcessingTimeoutError
+
+logger = logging.getLogger(__name__)
 
 
 DocType = Literal[
@@ -249,4 +252,6 @@ def extract_with_ai(
         raise
 
     except Exception as e:
+        logger.exception("Gemini extraction failed")
         raise AiUnavailable(type(e).__name__) from e
+
