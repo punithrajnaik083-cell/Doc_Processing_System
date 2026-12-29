@@ -1193,9 +1193,7 @@ def test_retry_document_processing_success():
         with patch(
             "app.api.documents._get_owned_document",
             return_value=mock_doc,
-        ), patch(
-            "app.api.documents.process_document",
-        ) as mock_process:
+        ):
             response = client.post(
                 f"/api/documents/{document_id}/retry"
             )
@@ -1216,7 +1214,7 @@ def test_retry_document_processing_success():
     assert mock_doc.failure_reason is None
 
     mock_db.commit.assert_called_once()
-    mock_process.assert_called_once_with(document_id)
+    
 
 def test_retry_document_processing_not_failed():
     document_id = UUID("00000000-0000-0000-0000-000000000818")

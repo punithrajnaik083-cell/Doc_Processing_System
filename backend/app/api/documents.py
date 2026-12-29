@@ -11,7 +11,7 @@ from app.auth import get_current_user
 from app.rate_limit import limiter
 
 from fastapi import (
-    APIRouter,   BackgroundTasks,
+    APIRouter,
     Depends,
     File,
     Form,
@@ -26,7 +26,7 @@ from fastapi import (
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session, joinedload
 
-from app.pipeline.runner import process_document, compute_financial_year
+from app.pipeline.runner import  compute_financial_year
 from app.config import settings
 from app.db import get_db
 from app.models import (
@@ -374,7 +374,6 @@ def _revalidate_document(
 async def upload_documents(
     request: Request,
     response: Response,
-    background_tasks: BackgroundTasks,
     files: list[UploadFile] = File(...),
     batch_name: Optional[str] = Form(None),
     db: Session = Depends(get_db),
@@ -524,7 +523,7 @@ async def upload_documents(
         db.refresh(doc)
 
         if intake_res.ok and doc.status == DocumentStatus.QUEUED.value:
-            background_tasks.add_task(process_document, doc.id)
+            pass
 
         results.append(_to_document_summary(doc))
 
@@ -939,7 +938,6 @@ def get_document_edit_history(
 @router.post("/{id}/retry")
 def retry_document_processing(
     id: UUID,
-    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -987,7 +985,7 @@ def retry_document_processing(
 
     db.commit()
 
-    background_tasks.add_task(process_document, doc.id)
+
 
     return {
         "message": "Document processing retry queued.",
